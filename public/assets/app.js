@@ -139,21 +139,41 @@ async function home() {
   const ex = progress.exam(), tk = progress.tickets();
   const solved = Object.values(tk).filter(t => t.total - t.right <= 2).length;
   $app.innerHTML = `
-  <section class="hero fade">
-    <div>
-      <h1 class="display">Haydovchilik imtihoniga tayyorgarlik</h1>
-      <p>Yo'l harakati qoidalari bo'yicha biletlar, imtihon rejimi va vaziyatli savollar. Imtihon sharti: ${m.exam.size} ta savol, ${m.exam.minutes} daqiqa, ${m.exam.maxErrors} tagacha xato.</p>
-      <div class="cta"><a class="btn" href="${H}/imtihon">Imtihonni boshlash</a><a class="btn secondary" href="${H}/biletlar">Biletlar</a></div>
-    </div>
-    <div class="panel hero-panel">
-      <div class="hero-scene">${renderScene({ t: 'main', c: [{ a: 'S', m: 'L' }, { a: 'N', m: 'S' }, { a: 'E', m: 'R' }] })}</div>
-      <div><b>${m.total}</b><span>savol bazada</span></div>
-      <div><b>${m.tickets}</b><span>bilet</span></div>
-      <div><b>${progress.answered()}</b><span>siz javob bergan</span></div>
-      <div><b>${ex.best === null ? '—' : ex.best + '/' + m.exam.size}</b><span>eng yaxshi natija</span></div>
-      <div class="rule">Muvaffaqiyatli biletlar: ${solved} / ${m.tickets} · imtihon mashqlari: ${ex.tests}</div>
+  <section class="hero-band fade">
+    <div class="hero">
+      <span class="pill"><i class="dot"></i>O'zbek tilidagi prava test platformasi</span>
+      <h1 class="display">Prava imtihoniga noldan tayyorlaning — oson va tushunarli</h1>
+      <p>Yo'l harakati qoidalari bo'yicha ${m.total} ta savol, ${m.tickets} ta bilet va rasmli chorraha vaziyatlari. Imtihon sharti: ${m.exam.size} ta savol, ${m.exam.minutes} daqiqa, ${m.exam.maxErrors} tagacha xato.</p>
+      <div class="hero-actions"><a class="btn btn-mint btn-lg" href="${H}/imtihon">Imtihonni boshlash</a><a class="btn btn-glass btn-lg" href="${H}/biletlar">Biletlarni ko'rish</a></div>
+      <div class="laptop">
+        <div class="float-card fc-left"><span class="fc-ic ok">✓</span><span>Rasmli savollar<small>har bir biletda</small></span></div>
+        <div class="float-card fc-right"><span class="fc-ic">⏱</span><span>${m.exam.minutes} daqiqa<small>haqiqiy imtihon kabi</small></span></div>
+        <div class="laptop-screen"><div class="laptop-inner">
+          <div class="laptop-main">
+            <div class="lm-top"><span>1-bilet · 3-savol</span><span class="lm-time">18:42</span></div>
+            <b class="lm-q">Chorrahadan qaysi transport vositasi birinchi bo'lib o'tadi?</b>
+            <div class="lm-body">
+              <div class="lm-scene">${renderScene({ t: 'main', c: [{ a: 'S', m: 'L' }, { a: 'N', m: 'S' }, { a: 'E', m: 'R' }] })}</div>
+              <div class="lm-ans">
+                <div><i>F1</i>A avtomobil</div>
+                <div class="ok"><i>F2</i>B avtomobil</div>
+                <div><i>F3</i>C avtomobil</div>
+              </div>
+            </div>
+          </div>
+          <div class="laptop-side">
+            <b>Sizning natijangiz</b>
+            <div class="side-stat"><span>Javob bergan savollar</span><b>${progress.answered()}</b></div>
+            <div class="side-stat"><span>Yechilgan biletlar</span><b>${solved} / ${m.tickets}</b></div>
+            <div class="side-stat"><span>Imtihon mashqlari</span><b>${ex.tests}</b></div>
+            <div class="side-stat now"><span>Eng yaxshi natija</span><b>${ex.best === null ? '—' : ex.best + '/' + m.exam.size}</b></div>
+          </div>
+        </div></div>
+        <div class="laptop-base"></div>
+      </div>
     </div>
   </section>
+  <h2 class="h2 home-h2">Bo'limlar</h2>
   <div class="tiles">
     <a class="tile" href="${H}/biletlar"><span class="ic">${ICONS.ticket}</span><span><b>Biletlar</b><small>${m.tickets} ta bilet, har birida ${m.ticketSize} ta savol</small></span></a>
     <a class="tile" href="${H}/imtihon"><span class="ic">${ICONS.clock}</span><span><b>Imtihon rejimi</b><small>Tasodifiy savollar va taymer</small></span></a>
