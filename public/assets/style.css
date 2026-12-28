@@ -405,7 +405,7 @@ article.guide li{margin-bottom:6px}
 .adm-login p.muted{margin:0 0 18px}
 .adm-login .btn{width:100%;margin-top:12px}
 @media (max-width:900px){
-  .adm{grid-template-columns:1fr}
+  .adm{grid-template-columns:minmax(0,1fr)}
   .adm-side{position:sticky;top:0;z-index:15;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;padding:10px 12px;border-right:0;border-bottom:2px solid var(--line)}
   .adm-side .logo{padding:0 6px 0 0}
   .adm-side .logo em{display:none}
@@ -450,3 +450,94 @@ dialog form{padding:24px;display:grid;gap:14px}
 .qmedia audio{width:210px;height:34px}
 .mbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mbtns .ghost{font-size:13px;padding:5px 10px}
+
+/* ==========================================================
+   Admin panel — barcha qurilmalar
+   Noutbuk (1181–1599px) o'zgarmaydi; quyidagilar boshqa o'lchamlar uchun
+   ========================================================== */
+/* Katta monitor */
+@media (min-width:1600px){
+  .adm{grid-template-columns:280px minmax(0,1fr)}
+  .adm-main{max-width:1560px;padding:12px 48px 70px}
+  .adm-stats{gap:18px}
+}
+/* Planshet (gorizontal) va kichik noutbuk: yon menyu ixchamroq */
+@media (min-width:901px) and (max-width:1180px){
+  .adm{grid-template-columns:220px minmax(0,1fr)}
+  .adm-side{padding:18px 12px}
+  .adm-nav .chip{padding:9px 10px;font-size:14.5px;gap:10px}
+  .adm-main{padding:8px 22px 60px}
+  th,td{padding:10px 10px}
+}
+/* Planshet (vertikal) va telefon: menyu tepada, tugmalar barmoq uchun kattaroq */
+@media (max-width:900px){
+  .adm-side{gap:8px}
+  .adm-nav{scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .adm-nav::-webkit-scrollbar{display:none}
+  .adm-nav .chip{min-height:40px}
+  .adm .ghost{min-height:36px}
+  .adm .nav{position:static;background:none;padding:0}
+}
+/* Planshet va telefon: jadvallar kartochkaga aylanadi */
+@media (max-width:1180px){
+  .adm .table-wrap{background:transparent;border:0;box-shadow:none;overflow:visible;padding:0}
+  .adm .table-wrap table,.adm .table-wrap tbody{display:block;width:100%}
+  .adm .table-wrap thead{display:none}
+  .adm .table-wrap tr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px;background:var(--card);border:2px solid var(--line);border-radius:16px;box-shadow:0 3px 0 var(--edge);margin-bottom:12px;padding:12px}
+  .adm .table-wrap td{display:block;flex:1 1 100%;min-width:0;padding:0;border:0;background:none!important}
+  /* № ustuni — kichik yorliq */
+  .adm .table-wrap td:first-child:not(:has(*)):not(:empty):not([colspan]){flex:1 1 100%;font-size:12px;font-weight:800;color:var(--muted)}
+  .adm .table-wrap td:first-child:not(:has(*)):not(:empty):not([colspan])::before{content:"№ "}
+  .adm .table-wrap td:empty{display:none}
+  .adm .table-wrap td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .adm .table-wrap td[data-label]:not(:has(br, ol, .mbtns)){flex:1 1 140px}
+  /* rasm chapda, savol matni yonida */
+  .adm .table-wrap td:has(> .qmedia){flex:0 0 auto}
+  .adm .table-wrap td:has(> .qmedia) + td{flex:1 1 0}
+  .adm .qthumb{width:64px;height:64px}
+  .adm .qmedia audio{width:150px}
+  /* tugmalar ustuni — pastda, o'raladi */
+  .adm .table-wrap td:last-child:has(button,a){display:flex;flex-wrap:wrap;gap:6px;white-space:normal!important;padding-top:4px}
+  .adm .table-wrap td:last-child:has(button,a) .ghost{flex:1 1 auto}
+  .adm .mbtns .ghost{flex:1 1 auto}
+  .adm td img{max-width:100%}
+}
+@media (min-width:761px) and (max-width:1180px){
+  .adm .table-wrap tr{padding:14px 16px}
+  .adm .qthumb{width:84px;height:84px}
+  .adm .table-wrap td:last-child:has(button,a) .ghost{flex:0 0 auto}
+  .adm .mbtns .ghost{flex:0 0 auto}
+  .adm-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* Telefon */
+@media (max-width:760px){
+  .adm-main{padding:0 12px 40px}
+  .adm .page-head{padding:18px 0 12px}
+  .adm .page-head h1{font-size:24px}
+  .adm .page-head p{font-size:14.5px}
+  .adm-stats{grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .adm-stat{padding:12px;gap:10px}
+  .adm-stat .ic{flex-basis:40px;width:40px;height:40px;border-radius:12px}
+  .adm-stat .ic svg{width:20px;height:20px}
+  .adm-stat b{font-size:20px}
+  .adm-stat small{font-size:12px}
+  .adm .admin-tools{gap:8px}
+  .adm .admin-tools input[type=search],.adm .admin-tools select{flex:1 1 100%;min-width:0}
+  .adm .admin-tools .btn{flex:1 1 auto}
+  .adm .admin-tools h2{flex:1 1 100%;font-size:19px!important}
+  .adm .tickets{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+  .adm #tDetail .admin-tools label{flex:1 1 100%}
+  /* tahrirlash oynalari — butun ekran */
+  .adm ~ dialog,dialog{width:100%;max-width:none;height:100%;max-height:100%;margin:0;border-radius:0;border:0}
+  dialog form{padding:16px 16px 0}
+  dialog .nav{position:sticky;bottom:0;background:var(--card);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-top:4px;border-top:2px solid var(--line)}
+  dialog .nav .btn{flex:1;min-width:0}
+  .opt-row input[type=text]{min-width:0}
+  dialog form{grid-template-columns:minmax(0,1fr)}
+  dialog select,dialog input,dialog textarea{max-width:100%;min-width:0}
+}
+@media (max-width:420px){
+  .adm-stats{grid-template-columns:1fr 1fr}
+  .adm-side .logo span{font-size:17px}
+  .adm-foot .row .btn{padding:8px 10px}
+}

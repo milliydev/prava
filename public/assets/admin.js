@@ -521,3 +521,17 @@ async function uploadMedia(input, path, field, okMsg) {
 }
 $('mImgFile').onchange = () => uploadMedia($('mImgFile'), '/admin/upload', 'image', 'Rasm qo\'yildi');
 $('mAudFile').onchange = () => uploadMedia($('mAudFile'), '/admin/upload-audio', 'audio', 'Ovoz qo\'yildi');
+
+/* ---- Planshet va telefonda jadval kartochkaga aylanganda har bir qiymat oldiga ustun nomi yoziladi ---- */
+function labelCells(table) {
+  const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+  table.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+    const h = heads[i] || '';
+    if (i === 0 || !h || td.hasAttribute('colspan') || td.querySelector('.qmedia, button, a.btn')) td.removeAttribute('data-label');
+    else td.setAttribute('data-label', h);
+  }));
+}
+document.querySelectorAll('.table-wrap table').forEach(t => {
+  labelCells(t);
+  new MutationObserver(() => labelCells(t)).observe(t.querySelector('tbody') || t, { childList: true });
+});
