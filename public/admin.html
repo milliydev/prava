@@ -51,12 +51,25 @@
         <h1>Mavzular</h1>
         <p class="muted">Saytdagi "Mavzular" bo'limi va savol qo'shishdagi mavzu ro'yxati shu yerdan boshqariladi. Tartibni ↑ ↓ tugmalari bilan o'zgartiring.</p>
       </div>
-      <div class="admin-tools"><button class="btn" id="addTopic">Mavzu qo'shish</button></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>№</th><th>Mavzu</th><th>ID</th><th>Savollar</th><th></th></tr></thead>
-          <tbody id="topicRows"></tbody>
-        </table>
+      <div id="tpList">
+        <div class="admin-tools"><button class="btn" id="addTopic">Mavzu qo'shish</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>№</th><th>Mavzu</th><th>ID</th><th>Savollar</th><th></th></tr></thead>
+            <tbody id="topicRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="tpDetail" class="hidden">
+        <div class="admin-tools"><button class="btn secondary" id="tqBack">← Barcha mavzular</button><h2 id="tqTitle" style="font-size:22px;margin:0"></h2></div>
+        <div class="admin-tools"><button class="btn" id="tqAdd">Shu mavzuga savol qo'shish</button><input id="tqSearch" type="search" placeholder="Shu mavzu ichida qidirish"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>№</th><th>Rasm / ovoz</th><th>Savol</th><th></th></tr></thead>
+            <tbody id="tqRows"></tbody>
+          </table>
+        </div>
+        <div class="nav" id="tqPager"></div>
       </div>
     </section>
     <section id="userPanel" class="hidden">
@@ -164,12 +177,15 @@
         <button class="btn secondary" id="importBtn">JSON import</button>
         <button class="btn secondary" id="exportBtn">JSON eksport</button>
         <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+        <input type="file" id="mImgFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+        <input type="file" id="mAudFile" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/opus,audio/webm,audio/wav,.mp3,.m4a,.ogg,.opus,.wav" class="hidden">
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>№</th>
+              <th>Rasm / ovoz</th>
               <th>Savol</th>
               <th>Mavzu</th>
               <th>Holat</th>

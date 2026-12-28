@@ -72,13 +72,15 @@ async function load() {
     items = d.items;
     $('statsLine').textContent = `Savollarni qidiring, tahrirlang va YHQ matni bilan tekshirilganini belgilang.`; renderStats(d.stats, d.total);
     const tname = id => (TOPICS.find(t => t.id === id) || {}).title || id;
+    regQs(items);
     $('rows').innerHTML = items.length ? items.map(it => `<tr>
       <td>${it.id}</td>
-      <td>${esc(it.question)}${it.image ? ' <span class="tag">rasm</span>' : ''}${it.audio ? ' <span class="tag">ovoz</span>' : ''}<br><small class="muted">To'g'ri: ${esc(it.options[it.correct])}</small></td>
+      <td>${mediaCell(it)}</td>
+      <td>${esc(it.question)}<br><small class="muted">To'g'ri: ${esc(it.options[it.correct])}</small><div class="mbtns">${mediaBtns(it)}</div></td>
       <td><small>${esc(tname(it.topic))}</small></td>
       <td><button class="tag ${it.verified ? 'ok' : ''}" style="border:0" data-ver="${it.id}">${it.verified ? 'tekshirilgan' : 'tekshirilmagan'}</button></td>
       <td style="white-space:nowrap"><button class="ghost" data-edit="${it.id}">Tahrirlash</button> <button class="ghost" data-del="${it.id}">O'chirish</button></td></tr>`).join('')
-      : `<tr><td colspan="5" class="muted">Hech narsa topilmadi. Qidiruvni o'zgartiring yoki yangi savol qo'shing.</td></tr>`;
+      : `<tr><td colspan="6" class="muted">Hech narsa topilmadi. Qidiruvni o'zgartiring yoki yangi savol qo'shing.</td></tr>`;
     $('pager').innerHTML = d.pages > 1 ? `<button class="btn secondary small" ${page <= 1 ? 'disabled' : ''} data-p="-1">Oldingi</button><span class="muted">${page} / ${d.pages}</span><button class="btn secondary small" ${page >= d.pages ? 'disabled' : ''} data-p="1">Keyingi</button>` : '';
   } catch (err) { toast(err.message); }
 }
@@ -115,11 +117,11 @@ function setAudio(url) {
   const a = $('fAudioPrev'); a.pause();
   if (curAudio) a.src = curAudio; else a.removeAttribute('src');
 }
-function openEditor(it) {
+function openEditor(it, topicId) {
   editing = it || null; customImage = '';
   setAudio(it ? it.audio : ''); $('fAudio').value = '';
   $('dlgTitle').textContent = it ? `${it.id}-savolni tahrirlash` : 'Yangi savol';
-  $('fTopic').value = it ? it.topic : TOPICS[0].id;
+  $('fTopic').value = it ? it.topic : (topicId || TOPICS[0].id);
   $('fQuestion').value = it ? it.question : '';
   $('fExpl').value = it ? it.explanation : '';
   $('fVerified').checked = it ? it.verified : false;
@@ -165,8 +167,8 @@ $('editForm').onsubmit = async e => {
   try {
     if (editing) await api('/admin/questions/' + editing.id, { method: 'PUT', json: body });
     else await api('/admin/questions', { method: 'POST', json: body });
-    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi — ro'yxat tepasida"); if (!editing) page = 1; load();
-    if (!$('ticketPanel').classList.contains('hidden')) loadTickets(curTicket);
+    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi — ro'yxat tepasida"); if (!editing) { page = 1; tqPage = 1; }
+    refreshViews();
   } catch (err) { $('formErr').textContent = err.message; }
 };
 
@@ -206,7 +208,7 @@ document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'userPanel') { uPage = 1; loadUsers(); }
   if (b.dataset.tab === 'backupPanel') loadBackups();
   $('admStats').classList.toggle('hidden', b.dataset.tab !== 'panel');
-  if (b.dataset.tab === 'topicPanel') loadTopics();
+  if (b.dataset.tab === 'topicPanel') { closeTopicQs(); loadTopics(); }
   if (b.dataset.tab === 'panel') load();
   if (b.dataset.tab === 'instrPanel') loadInstr();
   if (b.dataset.tab === 'ticketPanel') { closeTicket(); loadTickets(); }
@@ -293,6 +295,7 @@ $('tPrev').onclick = () => curTicket > 1 && showTicket(curTicket - 1);
 $('tNext').onclick = () => curTicket < tCount && showTicket(curTicket + 1);
 function renderTicket() {
   const list = $('tOnlyBad').checked ? tQs.filter(q => realIssues(q).length) : tQs;
+  regQs(tQs);
   $('tRows').innerHTML = list.length ? list.map(q => `<tr>
     <td>${q.id}</td>
     <td>${esc(q.question)}${q.image ? ' <span class="tag">rasm</span>' : ''}${q.audio ? ' <span class="tag">ovoz</span>' : ''}<br><small class="muted">${esc(tname(q.topic))}</small>
@@ -300,6 +303,7 @@ function renderTicket() {
       <ol style="margin:6px 0 0;padding-left:20px;font-size:14px">${q.options.map((o, k) => `<li style="${k === q.correct ? 'color:var(--green);font-weight:600' : ''}">${esc(o)}${k === q.correct ? ' ✓' : ''}</li>`).join('')}</ol>
       ${q.explanation ? `<small class="muted">Izoh: ${esc(q.explanation)}</small>` : ''}
       ${q.audio ? `<audio controls preload="none" src="${esc(q.audio)}" style="display:block;width:100%;max-width:320px;margin-top:6px"></audio>` : ''}
+      <div class="mbtns">${mediaBtns(q)}</div>
       <div class="ai-out muted" id="ai${q.id}" style="white-space:pre-wrap;font-size:14px"></div></td>
     <td>${q.issues.length ? q.issues.map(x => `<span class="tag" style="${x === 'tekshirilmagan' ? '' : 'color:var(--red)'}">${esc(x)}</span>`).join(' ') : '<span class="tag ok">kamchiliksiz</span>'}</td>
     <td style="white-space:nowrap"><button class="ghost" data-te="${q.id}">Tahrirlash</button> <button class="ghost" data-ai="${q.id}">AI tekshiruv</button></td></tr>`).join('')
@@ -333,7 +337,7 @@ async function loadTopics() {
       <td><b>${esc(t.title)}</b>${t.description ? `<br><small class="muted">${esc(t.description)}</small>` : ''}</td>
       <td><code>${esc(t.id)}</code></td>
       <td><span class="tag ${t.count ? 'ok' : ''}">${t.count} ta</span></td>
-      <td style="white-space:nowrap"><button class="ghost" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Yuqoriga">↑</button> <button class="ghost" data-down="${i}" ${i === last ? 'disabled' : ''} aria-label="Pastga">↓</button> <button class="ghost" data-tedit="${i}">Tahrirlash</button> <button class="ghost" data-tdel="${i}" ${TOPICS.length < 2 ? 'disabled' : ''}>O'chirish</button></td></tr>`).join('')
+      <td style="white-space:nowrap"><button class="ghost" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Yuqoriga">↑</button> <button class="ghost" data-down="${i}" ${i === last ? 'disabled' : ''} aria-label="Pastga">↓</button> <button class="ghost" data-tqs="${i}">Savollar</button> <button class="ghost" data-tedit="${i}">Tahrirlash</button> <button class="ghost" data-tdel="${i}" ${TOPICS.length < 2 ? 'disabled' : ''}>O'chirish</button></td></tr>`).join('')
       : `<tr><td colspan="5" class="muted">Hali mavzu yo'q. "Mavzu qo'shish" tugmasini bosing.</td></tr>`;
   } catch (err) { toast(err.message); }
 }
@@ -360,6 +364,7 @@ $('topicForm').onsubmit = async e => {
 };
 $('topicRows').onclick = async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.tqs) return openTopicQs(TOPICS[+b.dataset.tqs]);
   if (b.dataset.tedit) return openTopic(TOPICS[+b.dataset.tedit]);
   if (b.dataset.tdel) {
     delT = TOPICS[+b.dataset.tdel];
@@ -437,3 +442,82 @@ async function loadUsers() {
 }
 $('uSearch').oninput = () => { clearTimeout(uT); uT = setTimeout(() => { uPage = 1; loadUsers(); }, 300); };
 $('uPager').onclick = e => { const b = e.target.closest('[data-up]'); if (b) { uPage += +b.dataset.up; loadUsers(); } };
+
+/* ---- Mavzu ichidagi savollar ---- */
+let curTopic = null, tqPage = 1, tqItems = [], tqT;
+function openTopicQs(t) {
+  curTopic = t; tqPage = 1; $('tqSearch').value = '';
+  $('tqTitle').textContent = t.title;
+  $('tpList').classList.add('hidden'); $('tpDetail').classList.remove('hidden');
+  loadTopicQs(); window.scrollTo(0, 0);
+}
+function closeTopicQs() { curTopic = null; $('tpDetail').classList.add('hidden'); $('tpList').classList.remove('hidden'); }
+async function loadTopicQs() {
+  if (!curTopic) return;
+  try {
+    const d = await api('/admin/questions?' + new URLSearchParams({ page: tqPage, topic: curTopic.id, q: $('tqSearch').value.trim() }));
+    tqItems = d.items; regQs(tqItems);
+    $('tqTitle').textContent = `${curTopic.title} — ${d.total} ta savol`;
+    $('tqRows').innerHTML = tqItems.length ? tqItems.map(q => `<tr><td>${q.id}</td><td>${mediaCell(q)}</td>
+      <td>${esc(q.question)}<br><small class="muted">To'g'ri: ${esc(q.options[q.correct])}</small><div class="mbtns">${mediaBtns(q)}</div></td>
+      <td style="white-space:nowrap"><button class="ghost" data-qe="${q.id}">Tahrirlash</button></td></tr>`).join('')
+      : `<tr><td colspan="4" class="muted">Bu mavzuda hali savol yo'q. "Shu mavzuga savol qo'shish" tugmasini bosing.</td></tr>`;
+    $('tqPager').innerHTML = d.pages > 1 ? `<button class="btn secondary small" ${tqPage <= 1 ? 'disabled' : ''} data-tp="-1">Oldingi</button><span class="muted">${tqPage} / ${d.pages}</span><button class="btn secondary small" ${tqPage >= d.pages ? 'disabled' : ''} data-tp="1">Keyingi</button>` : '';
+  } catch (err) { toast(err.message); }
+}
+$('tqBack').onclick = () => { closeTopicQs(); loadTopics(); };
+$('tqAdd').onclick = () => curTopic && openEditor(null, curTopic.id);
+$('tqSearch').oninput = () => { clearTimeout(tqT); tqT = setTimeout(() => { tqPage = 1; loadTopicQs(); }, 300); };
+$('tqPager').onclick = e => { const b = e.target.closest('[data-tp]'); if (b) { tqPage += +b.dataset.tp; loadTopicQs(); } };
+$('tqRows').onclick = e => { const b = e.target.closest('[data-qe]'); if (b) openEditor(tqItems.find(q => q.id === +b.dataset.qe)); };
+
+/* ---- Rasm va ovozni tez biriktirish: Savollar, Mavzular va Biletlar tahlilidagi har bir savolda ---- */
+const QREG = new Map();
+function regQs(list) { list.forEach(q => QREG.set(q.id, q)); }
+function mediaCell(q) {
+  return `<div class="qmedia">${q.image ? `<span class="qthumb" title="Rasm">${renderImage(q.image)}</span>` : '<span class="qthumb empty" title="Rasm yo\'q">—</span>'}
+    ${q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : ''}</div>`;
+}
+function mediaBtns(q) {
+  return `<button type="button" class="ghost" data-mimg="${q.id}">🖼 ${q.image ? 'Rasmni almashtirish' : 'Rasm qo\'yish'}</button>`
+    + (q.image ? ` <button type="button" class="ghost" data-mimgdel="${q.id}">Rasmni olib tashlash</button>` : '')
+    + ` <button type="button" class="ghost" data-maud="${q.id}">🔊 ${q.audio ? 'Ovozni almashtirish' : 'Ovoz qo\'yish'}</button>`
+    + (q.audio ? ` <button type="button" class="ghost" data-mauddel="${q.id}">Ovozni olib tashlash</button>` : '');
+}
+// Qaysi bo'lim ochiq bo'lsa, o'sha ro'yxat yangilanadi
+function refreshViews() {
+  if (!$('panel').classList.contains('hidden')) load();
+  if (!$('topicPanel').classList.contains('hidden')) curTopic ? loadTopicQs() : loadTopics();
+  if (!$('ticketPanel').classList.contains('hidden')) loadTickets(curTicket);
+}
+async function saveMedia(id, patch) {
+  const q = QREG.get(id); if (!q) return toast('Savol topilmadi, sahifani yangilang');
+  const body = { topic: q.topic, question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '',
+    image: q.image || '', audio: q.audio || '', verified: !!q.verified, ...patch };
+  await api('/admin/questions/' + id, { method: 'PUT', json: body });
+  Object.assign(q, patch); refreshViews();
+}
+let mediaFor = null;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-mimg],[data-maud],[data-mimgdel],[data-mauddel]'); if (!b) return;
+  const id = +(b.dataset.mimg || b.dataset.maud || b.dataset.mimgdel || b.dataset.mauddel);
+  if (b.dataset.mimg) { mediaFor = id; $('mImgFile').value = ''; return $('mImgFile').click(); }
+  if (b.dataset.maud) { mediaFor = id; $('mAudFile').value = ''; return $('mAudFile').click(); }
+  const what = b.dataset.mimgdel ? 'rasmini' : 'ovozini';
+  if (!confirm(`${id}-savolning ${what} olib tashlaysizmi?`)) return;
+  try { await saveMedia(id, b.dataset.mimgdel ? { image: '' } : { audio: '' }); toast(b.dataset.mimgdel ? 'Rasm olib tashlandi' : 'Ovoz olib tashlandi'); }
+  catch (err) { toast(err.message); }
+});
+async function uploadMedia(input, path, field, okMsg) {
+  const f = input.files[0], id = mediaFor; if (!f || !id) return;
+  const fd = new FormData(); fd.append(field, f);
+  toast('Yuklanmoqda…');
+  try {
+    const d = await api(path, { method: 'POST', body: fd });
+    await saveMedia(id, field === 'image' ? { image: d.url } : { audio: d.url });
+    toast(okMsg);
+  } catch (err) { toast(err.message); }
+  input.value = ''; mediaFor = null;
+}
+$('mImgFile').onchange = () => uploadMedia($('mImgFile'), '/admin/upload', 'image', 'Rasm qo\'yildi');
+$('mAudFile').onchange = () => uploadMedia($('mAudFile'), '/admin/upload-audio', 'audio', 'Ovoz qo\'yildi');
