@@ -475,12 +475,15 @@ app.get('/api/admin/questions', auth, (req, res) => {
   if (topic) { where.push('topic = ?'); args.push(topic); }
   if (verified === '0' || verified === '1') { where.push('verified = ?'); args.push(+verified); }
   if (q) { where.push('(question LIKE ? OR options LIKE ? OR explanation LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1), size = 50;
+  const size = 50;
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const total = db.prepare(`SELECT COUNT(*) c FROM questions ${w}`).get(...args).c;
-  const rows = db.prepare(`SELECT * FROM questions ${w} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, (page - 1) * size);
+  // 1-savoldan boshlab tartib bilan; sahifa raqami oxirgi sahifadan oshsa — oxirgisi beriladi
+  const pages = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), pages);
+  const rows = db.prepare(`SELECT * FROM questions ${w} ORDER BY id ASC LIMIT ? OFFSET ?`).all(...args, size, (page - 1) * size);
   const stats = db.prepare('SELECT COUNT(*) total, SUM(verified) verified FROM questions').get();
-  res.json({ total, page, pages: Math.max(1, Math.ceil(total / size)), items: rows.map(r => rowToQ(r, true)), stats });
+  res.json({ total, page, pages, items: rows.map(r => rowToQ(r, true)), stats });
 });
 
 app.post('/api/admin/questions', auth, (req, res) => {

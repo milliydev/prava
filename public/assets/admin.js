@@ -69,7 +69,7 @@ async function load() {
   const q = new URLSearchParams({ page, q: $('search').value.trim(), topic: $('topicFilter').value, verified: $('verFilter').value });
   try {
     const d = await api('/admin/questions?' + q);
-    items = d.items;
+    items = d.items; page = d.page;
     $('statsLine').textContent = `Savollarni qidiring, tahrirlang va YHQ matni bilan tekshirilganini belgilang.`; renderStats(d.stats, d.total);
     const tname = id => (TOPICS.find(t => t.id === id) || {}).title || id;
     regQs(items);
@@ -167,7 +167,7 @@ $('editForm').onsubmit = async e => {
   try {
     if (editing) await api('/admin/questions/' + editing.id, { method: 'PUT', json: body });
     else await api('/admin/questions', { method: 'POST', json: body });
-    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi — ro'yxat tepasida"); if (!editing) { page = 1; tqPage = 1; }
+    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi — ro'yxat oxirida"); if (!editing) { page = 1e6; tqPage = 1e6; }
     refreshViews();
   } catch (err) { $('formErr').textContent = err.message; }
 };
@@ -456,7 +456,7 @@ async function loadTopicQs() {
   if (!curTopic) return;
   try {
     const d = await api('/admin/questions?' + new URLSearchParams({ page: tqPage, topic: curTopic.id, q: $('tqSearch').value.trim() }));
-    tqItems = d.items; regQs(tqItems);
+    tqItems = d.items; tqPage = d.page; regQs(tqItems);
     $('tqTitle').textContent = `${curTopic.title} — ${d.total} ta savol`;
     $('tqRows').innerHTML = tqItems.length ? tqItems.map(q => `<tr><td>${q.id}</td><td>${mediaCell(q)}</td>
       <td>${esc(q.question)}<br><small class="muted">To'g'ri: ${esc(q.options[q.correct])}</small><div class="mbtns">${mediaBtns(q)}</div></td>
