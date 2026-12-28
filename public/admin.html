@@ -5,43 +5,89 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>pravauchun.uz — boshqaruv paneli</title>
+  <title>Oson Hayda — boshqaruv paneli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"
-    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
-  <script>try { var t = localStorage.getItem('yolchi_theme'); if (t) document.documentElement.dataset.theme = JSON.parse(t) } catch (e) { }</script>
+  <script>(function(){var t='dark';try{var v=localStorage.getItem('yolchi_theme');if(v)t=JSON.parse(v)}catch(e){}document.documentElement.dataset.theme=t})()</script>
 </head>
 
 <body>
-  <header class="top">
-    <div class="wrap bar">
-      <a class="logo" href="/"><svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="47" fill="none" stroke="#1E3A8A" stroke-width="13" />
-          <path class="chk" d="M34 62 L52 80 L84 42" fill="none" stroke="#FF7A1A" stroke-width="13"
-            stroke-linecap="round" stroke-linejoin="round" />
-        </svg><span>prava<b>uchun</b><i>.uz</i></span><em>boshqaruv</em></a>
-      <nav class="mainnav"></nav>
-      <button class="themebtn hidden" id="logoutBtn" style="width:auto;padding:0 14px">Chiqish</button>
+<div class="adm">
+  <aside class="adm-side">
+    <a class="logo" href="/" aria-label="Saytga o'tish"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="12" fill="#4B57EE" transform="rotate(-6 20 20)"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#3DDBB5" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.6 3.2"/></svg><span>Oson <b>Hayda</b></span><em>admin</em></a>
+    <nav id="tabs" class="adm-nav hidden">
+      <button class="chip on" data-tab="panel"><span class="ic c-indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M9 6h11M9 12h11M9 18h11'/><path d='M4 6h.01M4 12h.01M4 18h.01'/></svg></span>Savollar</button>
+      <button class="chip" data-tab="topicPanel"><span class="ic c-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'/></svg></span>Mavzular</button>
+      <button class="chip" data-tab="userPanel"><span class="ic c-indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='9' cy='8' r='4'/><path d='M2 21c1-4 3.8-6 7-6s6 2 7 6'/><path d='M16 4a4 4 0 0 1 0 8M19 15c1.6 1 2.6 3 3 6'/></svg></span>Foydalanuvchilar</button>
+      <button class="chip" data-tab="instrPanel"><span class="ic c-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='12' cy='8' r='4'/><path d='M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6'/></svg></span>Instruktorlar</button>
+      <button class="chip" data-tab="ticketPanel"><span class="ic c-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z'/><path d='M10 9v6'/></svg></span>Biletlar tahlili</button>
+      <button class="chip" data-tab="backupPanel"><span class="ic c-deep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx='12' cy='5' rx='8' ry='3'/><path d='M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5'/><path d='M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'/></svg></span>Zaxira</button>
+    </nav>
+    <div class="adm-foot">
+      <a class="btn secondary small site" href="/" target="_blank" rel="noopener">Saytni ochish ↗</a>
+      <div class="row"><button class="btn secondary small" id="themeBtn" aria-label="Kunduzgi yoki tungi rejim">◐</button><button class="btn secondary small hidden" id="logoutBtn">Chiqish</button></div>
     </div>
-    <div class="lane"></div>
-  </header>
-  <main class="wrap" id="app">
-    <section id="login" class="hidden" style="max-width:380px;padding-top:50px">
-      <h1 style="font-size:28px;margin-bottom:18px">Kirish</h1>
-      <form id="loginForm" class="field">
-        <label for="pw">Administrator paroli</label>
+  </aside>
+  <main class="adm-main" id="app">
+    <section id="login" class="hidden adm-login">
+      <form id="loginForm" class="card3 field">
+        <a class="logo" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="12" fill="#4B57EE" transform="rotate(-6 20 20)"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#3DDBB5" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.6 3.2"/></svg><span>Oson <b>Hayda</b></span><em>admin</em></a>
+        <h1>Boshqaruv paneli</h1>
+        <p class="muted">Davom etish uchun administrator parolini kiriting.</p>
+        <label for="pw">Parol</label>
         <input id="pw" type="password" autocomplete="current-password" required>
-        <button class="btn" style="margin-top:10px">Kirish</button>
-        <p id="loginErr" style="color:var(--red)"></p>
+        <button class="btn">Kirish</button>
+        <p id="loginErr" style="color:var(--red);margin:6px 0 0"></p>
       </form>
     </section>
+    <div id="admStats" class="adm-stats hidden"></div>  
+    
 
-    <div id="tabs" class="chips hidden" style="margin-top:22px"><button class="chip on"
-        data-tab="panel">Savollar</button><button class="chip" data-tab="instrPanel">Instruktorlar</button><button class="chip"
-        data-tab="ticketPanel">Biletlar tahlili</button></div>
+    
+    <section id="topicPanel" class="hidden">
+      <div class="page-head">
+        <h1>Mavzular</h1>
+        <p class="muted">Saytdagi "Mavzular" bo'limi va savol qo'shishdagi mavzu ro'yxati shu yerdan boshqariladi. Tartibni ↑ ↓ tugmalari bilan o'zgartiring.</p>
+      </div>
+      <div class="admin-tools"><button class="btn" id="addTopic">Mavzu qo'shish</button></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>№</th><th>Mavzu</th><th>ID</th><th>Savollar</th><th></th></tr></thead>
+          <tbody id="topicRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="userPanel" class="hidden">
+      <div class="page-head">
+        <h1>Foydalanuvchilar</h1>
+        <p class="muted" id="uInfo">Telegram bot orqali kirgan foydalanuvchilar. Har birining progressi va yechgan testlari serverda saqlanadi.</p>
+      </div>
+      <div class="adm-stats" id="uStats" style="margin:0 0 18px"></div>
+      <div class="admin-tools"><input id="uSearch" type="search" placeholder="Ism, @username yoki Telegram ID bo'yicha qidirish"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Foydalanuvchi</th><th>Telegram</th><th>Testlar</th><th>Oxirgi kirish</th><th>Ro'yxatdan o'tgan</th></tr></thead>
+          <tbody id="uRows"></tbody>
+        </table>
+      </div>
+      <div class="nav" id="uPager"></div>
+    </section>
+    <section id="backupPanel" class="hidden">
+      <div class="page-head">
+        <h1>Zaxira nusxalar</h1>
+        <p class="muted">Baza (savollar, mavzular, instruktorlar, buyurtmalar) har kuni va har bir o'chirishdan oldin avtomatik nusxalanadi. Vaqti-vaqti bilan bitta nusxani kompyuteringizga yuklab oling — server diski buzilsa ham ma'lumot qoladi.</p>
+      </div>
+      <div class="card3" id="bkInfo" style="padding:14px 18px;margin-bottom:14px"></div>
+      <div class="admin-tools"><button class="btn" id="bkNow">Hozir zaxira olish</button></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fayl</th><th>Sana</th><th>Hajmi</th><th></th></tr></thead>
+          <tbody id="bkRows"></tbody>
+        </table>
+      </div>
+    </section>
     <section id="ticketPanel" class="hidden">
       <div class="page-head">
         <h1>Biletlar tahlili</h1>
@@ -136,6 +182,7 @@
       <div class="nav" id="pager"></div>
     </section>
   </main>
+</div>
 
   <dialog id="editDlg">
     <form id="editForm" method="dialog">
@@ -162,6 +209,26 @@
       <p id="formErr" style="color:var(--red);margin:0"></p>
       <div class="nav"><button type="button" class="btn secondary" id="cancelBtn">Bekor qilish</button><button
           class="btn" id="saveBtn" value="save">Saqlash</button></div>
+    </form>
+  </dialog>
+  <dialog id="topicDlg">
+    <form id="topicForm" method="dialog">
+      <h2 id="topicTitle" style="font-size:20px">Mavzu</h2>
+      <div class="field"><label for="tpTitle">Nomi</label><input id="tpTitle" required maxlength="120" placeholder="Masalan: Temir yo'l kesishmalari"></div>
+      <div class="field"><label for="tpId">ID (manzilda ko'rinadi)</label><input id="tpId" maxlength="40" placeholder="nomidan avtomatik olinadi" pattern="[a-z0-9-]*">
+        <small class="muted" id="tpIdHint">Faqat kichik lotin harflari, raqam va "-". Saqlangandan keyin o'zgartirib bo'lmaydi.</small></div>
+      <div class="field"><label for="tpDesc">Qisqa tavsif</label><textarea id="tpDesc" maxlength="300"></textarea></div>
+      <p id="tpErr" style="color:var(--red);margin:0"></p>
+      <div class="nav"><button type="button" class="btn secondary" id="tpCancel">Bekor qilish</button><button class="btn">Saqlash</button></div>
+    </form>
+  </dialog>
+  <dialog id="topicDelDlg">
+    <form id="topicDelForm" method="dialog">
+      <h2 style="font-size:20px" id="tdTitle">Mavzuni o'chirish</h2>
+      <p id="tdText" style="margin:0"></p>
+      <div class="field" id="tdMoveBox"><label for="tdMove">Savollarni qaysi mavzuga o'tkazamiz?</label><select id="tdMove"></select></div>
+      <p id="tdErr" style="color:var(--red);margin:0"></p>
+      <div class="nav"><button type="button" class="btn secondary" id="tdCancel">Bekor qilish</button><button class="btn danger">O'chirish</button></div>
     </form>
   </dialog>
   <dialog id="instrDlg">

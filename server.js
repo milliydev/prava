@@ -14,11 +14,21 @@ try { if (typeof process.loadEnvFile === 'function') process.loadEnvFile(path.jo
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const TICKET_SIZE = 20;
-// Railway'da Volume ulansa (RAILWAY_VOLUME_MOUNT_PATH), baza va rasmlar o'sha doimiy diskda saqlanadi —
-// aks holda har deploy/qayta ishga tushishda o'chib ketadi
-const VOLUME = process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
-const DB_FILE = process.env.DB_FILE || (VOLUME ? path.join(VOLUME, 'rulda.db') : path.join(__dirname, 'data', 'rulda.db'));
-const UPLOAD_DIR = VOLUME ? path.join(VOLUME, 'uploads') : path.join(__dirname, 'public', 'uploads');
+// Doimiy ma'lumotlar papkasi: baza, yuklangan rasm/ovozlar va zaxira nusxalar shu yerda saqlanadi.
+// Railway'da Volume ulansa (RAILWAY_VOLUME_MOUNT_PATH) avtomatik ishlatiladi; VPS'da DATA_DIR bering.
+// Papka loyiha kodidan tashqarida bo'lishi kerak — aks holda yangi deployda o'chib ketadi.
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
+const DB_FILE = process.env.DB_FILE || (DATA_DIR ? path.join(DATA_DIR, 'rulda.db') : path.join(__dirname, 'data', 'rulda.db'));
+const UPLOAD_DIR = DATA_DIR ? path.join(DATA_DIR, 'uploads') : path.join(__dirname, 'public', 'uploads');
+const BACKUP_DIR = process.env.BACKUP_DIR || (DATA_DIR ? path.join(DATA_DIR, 'backups') : path.join(path.dirname(DB_FILE), 'backups'));
+const BACKUP_KEEP = Math.max(parseInt(process.env.BACKUP_KEEP, 10) || 60, 5);
+const PRODUCTION = process.env.NODE_ENV === 'production' || !!process.env.RAILWAY_ENVIRONMENT;
+// Ishlab turgan saytda doimiy disk bo'lmasa — umuman ishga tushmaymiz: ma'lumot jim yo'qolgandan ko'ra deploy xatosi yaxshi
+if (PRODUCTION && !DATA_DIR && !process.env.DB_FILE && process.env.ALLOW_EPHEMERAL !== '1') {
+  console.error('[XATO] Doimiy ma\'lumotlar papkasi berilmagan. Admin panelda qo\'shilgan ma\'lumotlar har deployda o\'chib ketardi.\n' +
+    '  Railway: servisga Volume ulang (masalan /data).  VPS: DATA_DIR=/var/lib/osonhayda kabi kod papkasidan tashqaridagi papkani bering.');
+  process.exit(1);
+}
 
 if (!ADMIN_PASSWORD) console.warn('[ogohlantirish] ADMIN_PASSWORD o\'rnatilmagan — admin panel yopiq.');
 else if (ADMIN_PASSWORD.length < 12) console.warn('[ogohlantirish] ADMIN_PASSWORD juda qisqa — kamida 12 ta belgi ishlating.');
@@ -26,10 +36,16 @@ else if (ADMIN_PASSWORD.length < 12) console.warn('[ogohlantirish] ADMIN_PASSWOR
 /* ---------- Ma'lumotlar bazasi ---------- */
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-if (process.env.RAILWAY_ENVIRONMENT && !VOLUME && !process.env.DB_FILE) console.warn('[ogohlantirish] Railway Volume ulanmagan — admin panelda qo\'shilgan ma\'lumotlar har deployda o\'chib ketadi.');
-console.log('Baza fayli:', DB_FILE);
+fs.mkdirSync(BACKUP_DIR, { recursive: true });
+console.log('Baza fayli:', DB_FILE, '| yuklanganlar:', UPLOAD_DIR, '| zaxiralar:', BACKUP_DIR);
 const db = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
+// Ko'p foydalanuvchi uchun: WAL bilan xavfsiz va tez yozish, qulf bo'lsa kutish, katta kesh
+db.pragma('synchronous = NORMAL');
+db.pragma('busy_timeout = 5000');
+db.pragma('foreign_keys = ON');
+db.pragma('cache_size = -64000'); // ~64 MB
+db.pragma('temp_store = MEMORY');
 db.exec(`
 CREATE TABLE IF NOT EXISTS questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,12 +75,36 @@ CREATE TABLE IF NOT EXISTS ai_log (device_id TEXT, day TEXT, n INTEGER DEFAULT 0
 CREATE TABLE IF NOT EXISTS exam_log (device_id TEXT, day TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(device_id, day));
 `);
 
+// Bir martalik ishlar belgisi: boshlang'ich ma'lumot faqat bitta marta yuklanadi.
+// Admin hammasini o'chirsa ham, qayta ishga tushganda namunalar qaytib kelmaydi.
+db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)');
+const getSetting = k => (db.prepare('SELECT value FROM settings WHERE key=?').get(k) || {}).value;
+const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, String(v));
+function seedOnce(key, table, fn) {
+  if (getSetting(key)) return;
+  if (db.prepare(`SELECT COUNT(*) c FROM ${table}`).get().c === 0) fn();
+  setSetting(key, new Date().toISOString());
+}
+
 // Ovozli tushuntirish ustuni eski bazalarga ham qo'shiladi
 if (!db.prepare('PRAGMA table_info(questions)').all().some(c => c.name === 'audio')) db.exec("ALTER TABLE questions ADD COLUMN audio TEXT DEFAULT ''");
 const audioUrl = a => /^\/uploads\/[a-f0-9]+\.(mp3|m4a|aac|ogg|oga|opus|webm|wav)$/.test(a || '') ? a : '';
 
-const TOPICS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'topics.json'), 'utf8'));
-const TOPIC_IDS = new Set(TOPICS.map(t => t.id));
+// Mavzular bazada saqlanadi (admin paneldan tahrirlanadi); birinchi ishga tushishda topics.json dan olinadi.
+// TOPICS va TOPIC_IDS joyida yangilanadi — seo.js ham shu massivga havola saqlaydi.
+db.exec('CREATE TABLE IF NOT EXISTS topics (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT DEFAULT \'\', sort INTEGER DEFAULT 0)');
+seedOnce('seeded_topics', 'topics', () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'topics.json'), 'utf8'));
+  const ins = db.prepare('INSERT INTO topics (id, title, description, sort) VALUES (?, ?, ?, ?)');
+  db.transaction(() => seed.forEach((t, i) => ins.run(t.id, t.title, t.description || '', i)))();
+});
+const TOPICS = [], TOPIC_IDS = new Set();
+function reloadTopics() {
+  const rows = db.prepare('SELECT id, title, description FROM topics ORDER BY sort, rowid').all();
+  TOPICS.splice(0, TOPICS.length, ...rows);
+  TOPIC_IDS.clear(); rows.forEach(t => TOPIC_IDS.add(t.id));
+}
+reloadTopics();
 const GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'guide.json'), 'utf8'));
 
 function validQuestion(q) {
@@ -87,7 +127,7 @@ const insertMany = db.transaction(list => {
 });
 
 // Birinchi ishga tushishda boshlang'ich savollarni yuklash
-if (db.prepare('SELECT COUNT(*) c FROM questions').get().c === 0) {
+seedOnce('seeded_questions', 'questions', () => {
   const dir = path.join(__dirname, 'data', 'questions');
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort() : [];
   let n = 0;
@@ -98,12 +138,12 @@ if (db.prepare('SELECT COUNT(*) c FROM questions').get().c === 0) {
     insertMany(list); n += list.length;
   }
   console.log(`Bazaga ${n} ta boshlang'ich savol yuklandi.`);
-}
+});
 
-if (db.prepare('SELECT COUNT(*) c FROM instructors').get().c === 0) {
+seedOnce('seeded_instructors', 'instructors', () => {
   db.prepare(`INSERT INTO instructors (name, gender, experience, car, transmission, phone, telegram, schedule, price, city)
     VALUES ('Namuna instruktor', 'erkak', 5, 'Chevrolet Cobalt', 'mexanika', '974093040', '', 'Du–Sha, 08:00–18:00', 200000, 'Toshkent')`).run();
-}
+});
 function validInstructor(b) {
   if (!b || typeof b.name !== 'string' || b.name.trim().length < 2) return 'Ism kiritilmagan';
   if (!['erkak', 'ayol'].includes(b.gender)) return 'Jinsini tanlang';
@@ -124,7 +164,13 @@ const rowToQ = (r, withMeta = false) => {
   if (withMeta) Object.assign(q, { verified: !!r.verified, created_at: r.created_at, updated_at: r.updated_at });
   return q;
 };
-const allIds = () => db.prepare('SELECT id FROM questions ORDER BY id').all().map(r => r.id);
+// O'qish keshi: savol/mavzu o'zgarmaguncha og'ir so'rovlar xotiradan beriladi.
+// Admin panelning har bir yozish so'rovi (POST/PUT/PATCH/DELETE) keshni tozalaydi.
+let DATA_VER = 0;
+const CACHE = new Map();
+const cached = (key, fn) => { const c = CACHE.get(key); if (c && c.v === DATA_VER) return c.d; const d = fn(); CACHE.set(key, { v: DATA_VER, d }); return d; };
+const bumpData = () => { DATA_VER++; CACHE.clear(); };
+const allIds = () => cached('ids', () => db.prepare('SELECT id FROM questions ORDER BY id').all().map(r => r.id));
 const byIds = ids => {
   if (!ids.length) return [];
   const rows = db.prepare(`SELECT * FROM questions WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids);
@@ -140,6 +186,7 @@ app.set('trust proxy', 1); // Railway proksi ortida: to'g'ri https manzil va mij
 app.use(compression());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: false }));
+app.use('/api/admin', (req, res, next) => { if (req.method !== 'GET') res.on('finish', bumpData); next(); });
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'same-origin');
@@ -157,7 +204,11 @@ const FREE = { tickets: 10, examsPerDay: 3 };
 const OPEN_ACCESS = process.env.OPEN_ACCESS !== '0';
 const devId = req => String(req.get('X-Device-Id') || req.query.device || req.body?.device || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 const premiumUntil = id => (id && db.prepare('SELECT premium_until FROM devices WHERE id=?').get(id)?.premium_until) || 0;
-const isPremium = req => OPEN_ACCESS || premiumUntil(devId(req)) > Date.now();
+let USERS = null; // users.js moduli (pastda ulanadi)
+const reqUser = req => USERS && USERS.getUser(USERS.userId(req));
+// Premium avval Telegram foydalanuvchisiga, bo'lmasa qurilmaga qaraladi
+const premiumOf = req => Math.max((reqUser(req) || {}).premium_until || 0, premiumUntil(devId(req)));
+const isPremium = req => OPEN_ACCESS || premiumOf(req) > Date.now();
 function needPremium(req, res, next) {
   if (isPremium(req)) return next();
   res.status(402).json({ error: 'Bu bo\'lim premium tarifda ochiladi', paywall: true });
@@ -165,17 +216,20 @@ function needPremium(req, res, next) {
 function grantPremium(orderId) {
   const o = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
   if (!o || o.status === 'paid') return;
-  const p = PLANS[o.plan];
-  db.prepare('INSERT OR IGNORE INTO devices (id) VALUES (?)').run(o.device_id);
-  const cur = premiumUntil(o.device_id);
-  db.prepare('UPDATE devices SET premium_until=? WHERE id=?').run(Math.max(cur, Date.now()) + p.days * 86400000, o.device_id);
+  const p = PLANS[o.plan], add = p.days * 86400000;
+  if (o.user_id) db.prepare('UPDATE users SET premium_until=MAX(premium_until, ?) + ? WHERE id=?').run(Date.now(), add, o.user_id);
+  else {
+    db.prepare('INSERT OR IGNORE INTO devices (id) VALUES (?)').run(o.device_id);
+    db.prepare('UPDATE devices SET premium_until=? WHERE id=?').run(Math.max(premiumUntil(o.device_id), Date.now()) + add, o.device_id);
+  }
   db.prepare("UPDATE orders SET status='paid' WHERE id=?").run(o.id);
 }
 function revokePremium(orderId) {
   const o = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
   if (!o || o.status !== 'paid') return;
   const p = PLANS[o.plan];
-  db.prepare('UPDATE devices SET premium_until=MAX(0, premium_until-?) WHERE id=?').run(p.days * 86400000, o.device_id);
+  if (o.user_id) db.prepare('UPDATE users SET premium_until=MAX(0, premium_until-?) WHERE id=?').run(p.days * 86400000, o.user_id);
+  else db.prepare('UPDATE devices SET premium_until=MAX(0, premium_until-?) WHERE id=?').run(p.days * 86400000, o.device_id);
   db.prepare("UPDATE orders SET status='refunded' WHERE id=?").run(o.id);
 }
 const PROVIDERS = {
@@ -184,7 +238,11 @@ const PROVIDERS = {
   uzum: !!process.env.UZUM_PAY_URL
 };
 app.get('/api/plans', (req, res) => res.json({ plans: PLANS, free: FREE, providers: PROVIDERS }));
-app.get('/api/me', (req, res) => { const u = premiumUntil(devId(req)); res.json({ premium: OPEN_ACCESS || u > Date.now(), premium_until: u, open: OPEN_ACCESS }); });
+app.get('/api/me', (req, res) => {
+  const user = reqUser(req), u = premiumOf(req);
+  res.json({ premium: OPEN_ACCESS || u > Date.now(), premium_until: u, open: OPEN_ACCESS,
+    user: user ? { id: user.id, first_name: user.first_name, last_name: user.last_name, username: user.username, photo_url: user.photo_url } : null });
+});
 app.post('/api/orders', (req, res) => {
   const device = devId(req), { plan, provider } = req.body || {};
   if (!device) return res.status(400).json({ error: 'Qurilma aniqlanmadi' });
@@ -192,7 +250,8 @@ app.post('/api/orders', (req, res) => {
   if (!PROVIDERS[provider]) return res.status(400).json({ error: 'Bu to\'lov tizimi hali ulanmagan' });
   db.prepare('INSERT OR IGNORE INTO devices (id) VALUES (?)').run(device);
   const amount = PLANS[plan].price;
-  const id = db.prepare('INSERT INTO orders (device_id, plan, amount, provider) VALUES (?,?,?,?)').run(device, plan, amount, provider).lastInsertRowid;
+  const uid = (reqUser(req) || {}).id || null; // Telegram foydalanuvchisi bo'lsa — premium unga yoziladi
+  const id = db.prepare('INSERT INTO orders (device_id, user_id, plan, amount, provider) VALUES (?,?,?,?,?)').run(device, uid, plan, amount, provider).lastInsertRowid;
   const back = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`) + '/#/tarif';
   let url;
   if (provider === 'payme') {
@@ -283,7 +342,7 @@ app.post('/api/click/complete', clickHandler('complete'));
 
 /* ---------- AI yordamchi (Claude) ---------- */
 const AI = { key: process.env.ANTHROPIC_API_KEY || '', model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5', freePerDay: 5, premiumPerDay: 100 };
-const AI_SYSTEM = `Sen "pravauchun.uz" saytining yordamchisisan. O'zbekiston Yo'l harakati qoidalari (YHQ), yo'l belgilari, chorrahadan o'tish, haydovchilik imtihoni va xavfsiz haydash bo'yicha savollarga javob berasan.
+const AI_SYSTEM = `Sen "Oson Hayda" saytining yordamchisisan. O'zbekiston Yo'l harakati qoidalari (YHQ), yo'l belgilari, chorrahadan o'tish, haydovchilik imtihoni va xavfsiz haydash bo'yicha savollarga javob berasan.
 Qoidalar:
 - Foydalanuvchi qaysi tilda yozsa, o'sha tilda javob ber (odatda o'zbek tilida, lotin yozuvida).
 - Qisqa va tushunarli yoz: 2–6 gap, kerak bo'lsa qisqa ro'yxat. Murakkab atamalarni oddiy so'z bilan tushuntir.
@@ -315,15 +374,17 @@ app.post('/api/ai', async (req, res) => {
 });
 
 /* Ochiq API */
-const metaData = () => {
+const metaData = () => cached('meta', () => {
   const total = db.prepare('SELECT COUNT(*) c FROM questions').get().c;
-  return { total, tickets: Math.floor(total / TICKET_SIZE), ticketSize: TICKET_SIZE, freeTickets: FREE.tickets, exam: { size: 20, minutes: 25, maxErrors: 2 } };
-};
+  return { total, tickets: Math.ceil(total / TICKET_SIZE), ticketSize: TICKET_SIZE, freeTickets: FREE.tickets, exam: { size: 20, minutes: 25, maxErrors: 2 }, bot: (process.env.BOT_USERNAME || '').replace(/^@/, '') };
+});
 app.get('/api/meta', (req, res) => res.json(metaData()));
 
 app.get('/api/topics', (req, res) => {
-  const counts = Object.fromEntries(db.prepare('SELECT topic, COUNT(*) c FROM questions GROUP BY topic').all().map(r => [r.topic, r.c]));
-  res.json(TOPICS.map(t => ({ ...t, count: counts[t.id] || 0 })));
+  res.json(cached('topics', () => {
+    const counts = Object.fromEntries(db.prepare('SELECT topic, COUNT(*) c FROM questions GROUP BY topic').all().map(r => [r.topic, r.c]));
+    return TOPICS.map(t => ({ ...t, count: counts[t.id] || 0 }));
+  }));
 });
 
 app.get('/api/topics/:id', (req, res) => {
@@ -337,13 +398,16 @@ app.get('/api/tickets/:n', (req, res) => {
   if (n > FREE.tickets && !isPremium(req)) return res.status(402).json({ error: 'Bu bilet premium tarifda ochiladi', paywall: true });
   const ids = allIds();
   const slice = ids.slice((n - 1) * TICKET_SIZE, n * TICKET_SIZE);
-  if (!n || n < 1 || slice.length < TICKET_SIZE) return res.status(404).json({ error: 'Bilet topilmadi' });
+  if (!n || n < 1 || !slice.length) return res.status(404).json({ error: 'Bilet topilmadi' });
   res.json({ number: n, questions: byIds(slice) });
 });
 
 app.get('/api/all', needPremium, (req, res) => {
-  const rows = db.prepare('SELECT * FROM questions ORDER BY id').all();
-  res.json({ questions: rows.map(r => rowToQ(r)) });
+  // ~600 KB JSON — har so'rovda qayta yig'ilmaydi
+  const body = cached('all', () => JSON.stringify({ questions: db.prepare('SELECT * FROM questions ORDER BY id').all().map(r => rowToQ(r)) }));
+  res.type('json').set('Vary', 'Accept-Encoding');
+  if (/\bgzip\b/.test(req.get('Accept-Encoding') || '')) return res.set('Content-Encoding', 'gzip').send(cached('all.gz', () => require('zlib').gzipSync(body, { level: 9 })));
+  res.send(body);
 });
 
 app.get('/api/exam', (req, res) => {
@@ -382,23 +446,14 @@ app.get('/api/guide/:id', (req, res) => {
 
 /* ---------- Admin ---------- */
 const sessions = new Map(); // token -> muddati
-const loginAttempts = new Map(); // ip -> {n, until}
 const SESSION_MS = 12 * 60 * 60 * 1000;
 
 app.post('/api/admin/login', (req, res) => {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin panel sozlanmagan (ADMIN_PASSWORD yo\'q)' });
-  const ip = req.ip;
-  const a = loginAttempts.get(ip) || { n: 0, until: 0 };
-  if (a.until > Date.now()) return res.status(429).json({ error: 'Juda ko\'p urinish. 15 daqiqadan keyin qayta urinib ko\'ring.' });
   const given = Buffer.from(String(req.body.password || ''));
   const real = Buffer.from(ADMIN_PASSWORD);
   const ok = given.length === real.length && crypto.timingSafeEqual(given, real);
-  if (!ok) {
-    a.n++; if (a.n >= 5) { a.until = Date.now() + 15 * 60 * 1000; a.n = 0; }
-    loginAttempts.set(ip, a);
-    return res.status(401).json({ error: 'Parol noto\'g\'ri' });
-  }
-  loginAttempts.delete(ip);
+  if (!ok) return res.status(401).json({ error: 'Parol noto\'g\'ri' });
   const token = crypto.randomBytes(32).toString('hex');
   sessions.set(token, Date.now() + SESSION_MS);
   res.json({ token });
@@ -411,6 +466,9 @@ function auth(req, res, next) {
   next();
 }
 
+/* ---------- Foydalanuvchilar va Telegram bot ---------- */
+USERS = require('./users')(app, { db, getSetting, setSetting, auth });
+
 app.get('/api/admin/questions', auth, (req, res) => {
   const { topic, q, verified } = req.query;
   const where = [], args = [];
@@ -420,7 +478,7 @@ app.get('/api/admin/questions', auth, (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1), size = 50;
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const total = db.prepare(`SELECT COUNT(*) c FROM questions ${w}`).get(...args).c;
-  const rows = db.prepare(`SELECT * FROM questions ${w} ORDER BY id LIMIT ? OFFSET ?`).all(...args, size, (page - 1) * size);
+  const rows = db.prepare(`SELECT * FROM questions ${w} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, (page - 1) * size);
   const stats = db.prepare('SELECT COUNT(*) total, SUM(verified) verified FROM questions').get();
   res.json({ total, page, pages: Math.max(1, Math.ceil(total / size)), items: rows.map(r => rowToQ(r, true)), stats });
 });
@@ -446,7 +504,8 @@ app.patch('/api/admin/questions/:id/verified', auth, (req, res) => {
   r.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Savol topilmadi' });
 });
 
-app.delete('/api/admin/questions/:id', auth, (req, res) => {
+app.delete('/api/admin/questions/:id', auth, async (req, res) => {
+  await backupBeforeChange();
   const r = db.prepare('DELETE FROM questions WHERE id=?').run(req.params.id);
   r.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Savol topilmadi' });
 });
@@ -462,6 +521,96 @@ app.post('/api/admin/import', auth, (req, res) => {
   res.json({ ok: true, added: list.length });
 });
 
+/* ---- Zaxira nusxalar ---- */
+// SQLite'ning o'z backup API'si: sayt ishlab turganda ham butun bazaning izchil nusxasi olinadi
+const BACKUP_RE = /^rulda-\d{8}-\d{6}-[a-z]+\.db$/;
+const listBackups = () => fs.readdirSync(BACKUP_DIR).filter(f => BACKUP_RE.test(f)).map(f => {
+  const st = fs.statSync(path.join(BACKUP_DIR, f)); return { name: f, size: st.size, at: st.mtimeMs };
+}).sort((a, b) => b.at - a.at);
+let lastBackupAt = 0, backupBusy = null;
+async function makeBackup(reason) {
+  if (backupBusy) return backupBusy;
+  backupBusy = (async () => {
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const name = `rulda-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${reason}.db`;
+    await db.backup(path.join(BACKUP_DIR, name));
+    lastBackupAt = Date.now();
+    listBackups().slice(BACKUP_KEEP).forEach(b => fs.unlinkSync(path.join(BACKUP_DIR, b.name)));
+    return name;
+  })();
+  try { return await backupBusy; } finally { backupBusy = null; }
+}
+// O'chirishdan oldin: oxirgi 10 daqiqada nusxa olinmagan bo'lsa, avval nusxa olinadi
+async function backupBeforeChange() {
+  if (Date.now() - lastBackupAt < 10 * 60 * 1000) return;
+  try { await makeBackup('ochirishdan-oldin'); } catch (e) { console.error('Zaxira olinmadi:', e.message); }
+}
+lastBackupAt = (listBackups()[0] || { at: 0 }).at;
+const dailyBackup = () => { if (Date.now() - (listBackups()[0] || { at: 0 }).at > 23 * 3600 * 1000) makeBackup('kunlik').then(n => console.log('Kunlik zaxira:', n)).catch(e => console.error('Zaxira olinmadi:', e.message)); };
+setTimeout(dailyBackup, 5000).unref();
+setInterval(dailyBackup, 3600 * 1000).unref();
+
+app.get('/api/admin/backups', auth, (req, res) => res.json({ dir: BACKUP_DIR, keep: BACKUP_KEEP, persistent: !!DATA_DIR || !!process.env.DB_FILE, items: listBackups() }));
+app.post('/api/admin/backups', auth, async (req, res) => {
+  try { res.status(201).json({ ok: true, name: await makeBackup('qolda') }); }
+  catch (e) { console.error(e); res.status(500).json({ error: 'Zaxira olinmadi: ' + e.message }); }
+});
+app.get('/api/admin/backups/:name', auth, (req, res) => {
+  if (!BACKUP_RE.test(req.params.name) || !fs.existsSync(path.join(BACKUP_DIR, req.params.name))) return res.status(404).json({ error: 'Zaxira topilmadi' });
+  res.download(path.join(BACKUP_DIR, req.params.name));
+});
+
+/* ---- Mavzular ---- */
+const slugify = s => String(s || '').toLowerCase().replace(/[ʻʼ'`‘’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const topicCounts = () => Object.fromEntries(db.prepare('SELECT topic, COUNT(*) c FROM questions GROUP BY topic').all().map(r => [r.topic, r.c]));
+function validTopic(t) {
+  if (!t || typeof t.title !== 'string' || t.title.trim().length < 2) return 'Mavzu nomi juda qisqa';
+  if (t.title.trim().length > 120) return 'Mavzu nomi juda uzun';
+  if (t.description != null && String(t.description).length > 300) return 'Tavsif juda uzun (300 belgigacha)';
+  return null;
+}
+app.get('/api/admin/topics', auth, (req, res) => {
+  const c = topicCounts();
+  res.json(TOPICS.map(t => ({ ...t, count: c[t.id] || 0 })));
+});
+app.post('/api/admin/topics', auth, (req, res) => {
+  const e = validTopic(req.body); if (e) return res.status(400).json({ error: e });
+  const id = slugify(req.body.id || req.body.title);
+  if (!id) return res.status(400).json({ error: 'Mavzu ID (lotin harflari) kerak' });
+  if (TOPIC_IDS.has(id)) return res.status(409).json({ error: `"${id}" ID li mavzu allaqachon bor` });
+  const sort = (db.prepare('SELECT MAX(sort) m FROM topics').get().m ?? -1) + 1;
+  db.prepare('INSERT INTO topics (id, title, description, sort) VALUES (?, ?, ?, ?)').run(id, req.body.title.trim(), String(req.body.description || '').trim(), sort);
+  reloadTopics();
+  res.status(201).json({ ok: true, id });
+});
+app.put('/api/admin/topics/:id', auth, (req, res) => {
+  const e = validTopic(req.body); if (e) return res.status(400).json({ error: e });
+  const r = db.prepare('UPDATE topics SET title=?, description=? WHERE id=?').run(req.body.title.trim(), String(req.body.description || '').trim(), req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Mavzu topilmadi' });
+  reloadTopics(); res.json({ ok: true });
+});
+app.post('/api/admin/topics-order', auth, (req, res) => {
+  const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+  if (ids.length !== TOPICS.length || !ids.every(id => TOPIC_IDS.has(id))) return res.status(400).json({ error: 'Tartib ro\'yxati noto\'g\'ri' });
+  const up = db.prepare('UPDATE topics SET sort=? WHERE id=?');
+  db.transaction(() => ids.forEach((id, i) => up.run(i, id)))();
+  reloadTopics(); res.json({ ok: true });
+});
+app.delete('/api/admin/topics/:id', auth, async (req, res) => {
+  const id = req.params.id;
+  if (!TOPIC_IDS.has(id)) return res.status(404).json({ error: 'Mavzu topilmadi' });
+  if (TOPICS.length < 2) return res.status(400).json({ error: 'Oxirgi mavzuni o\'chirib bo\'lmaydi' });
+  await backupBeforeChange();
+  const n = topicCounts()[id] || 0, to = req.query.moveTo;
+  if (n && !to) return res.status(409).json({ error: `Bu mavzuda ${n} ta savol bor. Avval ularni boshqa mavzuga o'tkazing.`, count: n });
+  if (n && (!TOPIC_IDS.has(to) || to === id)) return res.status(400).json({ error: 'Savollar o\'tkaziladigan mavzu noto\'g\'ri' });
+  db.transaction(() => {
+    if (n) db.prepare('UPDATE questions SET topic=?, updated_at=CURRENT_TIMESTAMP WHERE topic=?').run(to, id);
+    db.prepare('DELETE FROM topics WHERE id=?').run(id);
+  })();
+  reloadTopics(); res.json({ ok: true, moved: n });
+});
+
 app.get('/api/admin/instructors', auth, (req, res) => res.json(db.prepare('SELECT * FROM instructors ORDER BY id DESC').all()));
 app.post('/api/admin/instructors', auth, (req, res) => {
   const e = validInstructor(req.body); if (e) return res.status(400).json({ error: e });
@@ -475,7 +624,8 @@ app.put('/api/admin/instructors/:id', auth, (req, res) => {
   const x = db.prepare('UPDATE instructors SET name=@name, gender=@gender, experience=@experience, car=@car, transmission=@transmission, phone=@phone, telegram=@telegram, schedule=@schedule, price=@price, city=@city, photo=@photo, active=@active WHERE id=@id').run(r);
   x.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Topilmadi' });
 });
-app.delete('/api/admin/instructors/:id', auth, (req, res) => {
+app.delete('/api/admin/instructors/:id', auth, async (req, res) => {
+  await backupBeforeChange();
   const x = db.prepare('DELETE FROM instructors WHERE id=?').run(req.params.id);
   x.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Topilmadi' });
 });
@@ -503,22 +653,22 @@ function analyzeQuestions() {
   });
 }
 app.get('/api/admin/tickets', auth, (req, res) => {
-  const all = analyzeQuestions(), full = Math.floor(all.length / TICKET_SIZE), tickets = [];
+  const all = analyzeQuestions(), full = Math.ceil(all.length / TICKET_SIZE), tickets = [];
   for (let n = 1; n <= full; n++) {
     const qs = all.slice((n - 1) * TICKET_SIZE, n * TICKET_SIZE);
     const count = re => qs.filter(q => q.issues.some(x => re.test(x))).length;
-    tickets.push({ number: n, verified: qs.filter(q => q.verified).length, noExpl: count(/^izoh/), duplicates: count(/^takroriy/),
+    tickets.push({ number: n, size: qs.length, verified: qs.filter(q => q.verified).length, noExpl: count(/^izoh/), duplicates: count(/^takroriy/),
       badOptions: count(/^bir xil/), missingImage: count(/^rasm/), images: qs.filter(q => q.image).length,
       topics: Object.entries(qs.reduce((m, q) => (m[q.topic] = (m[q.topic] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]) });
   }
-  res.json({ total: all.length, ticketSize: TICKET_SIZE, tickets, leftover: all.length - full * TICKET_SIZE,
+  res.json({ total: all.length, ticketSize: TICKET_SIZE, tickets, leftover: 0,
     issues: all.filter(q => q.issues.some(x => x !== 'tekshirilmagan')).length });
 });
 app.get('/api/admin/tickets/:n', auth, (req, res) => {
   const n = parseInt(req.params.n, 10), all = analyzeQuestions();
   // n = 0 — hech bir biletga kirmay qolgan oxirgi savollar
   const qs = n === 0 ? all.slice(Math.floor(all.length / TICKET_SIZE) * TICKET_SIZE) : all.slice((n - 1) * TICKET_SIZE, n * TICKET_SIZE);
-  if (!(n >= 0) || (n > 0 && qs.length < TICKET_SIZE)) return res.status(404).json({ error: 'Bilet topilmadi' });
+  if (!(n >= 0) || (n > 0 && !qs.length)) return res.status(404).json({ error: 'Bilet topilmadi' });
   res.json({ number: n, questions: qs });
 });
 app.post('/api/admin/questions/:id/ai-check', auth, async (req, res) => {
@@ -581,7 +731,7 @@ const fileVer = f => crypto.createHash('md5').update(fs.readFileSync(path.join(_
 const ADMIN_HTML = ['assets/style.css', 'assets/signs.js', 'assets/admin.js'].reduce((t, f) => t.replace(`"/${f}"`, `"/${f}?v=${fileVer(f)}"`),
   fs.readFileSync(path.join(__dirname, 'public', 'admin.html'), 'utf8'));
 app.get(['/admin', '/admin.html'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(ADMIN_HTML));
-if (VOLUME) app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+if (DATA_DIR) app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '7d', index: false, extensions: ['html'],
   // ?v=hash bilan so'ralgan fayl o'zgarmaydi (yangisi boshqa hash oladi) — brauzer qayta so'ramaydi;
@@ -596,4 +746,10 @@ app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Fayl hajmi juda katta' : 'Faylni yuklab bo\'lmadi' });
   console.error(err); res.status(500).json({ error: 'Serverda xatolik' }); });
 
-app.listen(PORT, () => console.log(`pravauchun.uz ishlamoqda: http://localhost:${PORT}`));
+const server = app.listen(PORT, () => console.log(`Oson Hayda ishlamoqda: http://localhost:${PORT}`));
+// To'xtatilganda (deploy, qayta ishga tushirish) baza to'g'ri yopiladi — oxirgi yozuvlar diskka to'liq tushadi
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  console.log(sig, '— server to\'xtatilmoqda');
+  server.close(() => { try { db.close(); } catch (e) { } process.exit(0); });
+  setTimeout(() => { try { db.close(); } catch (e) { } process.exit(0); }, 5000).unref();
+});

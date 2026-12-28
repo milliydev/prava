@@ -15,5 +15,8 @@
   "private": true,
   "engines": {
     "node": ">=22"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true
   }
 }

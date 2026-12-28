@@ -6,7 +6,7 @@ const vm = require('vm');
 
 module.exports = function seo(app, { db, TOPICS, GUIDE, TICKET_SIZE, FREE, metaData }) {
   const SITE = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
-  const BRAND = 'pravauchun.uz';
+  const BRAND = 'Oson Hayda';
   // JS/CSS manziliga fayl hashini qo'shamiz: brauzer uzoq keshlaydi, fayl o'zgarsa yangi manzil bo'ladi
   const ver = f => require('crypto').createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', f))).digest('hex').slice(0, 8);
   const TPL = ['assets/style.css', 'assets/signs.js', 'assets/app.js'].reduce((t, f) => t.replace(`"/${f}"`, `"/${f}?v=${ver(f)}"`),
@@ -18,7 +18,7 @@ module.exports = function seo(app, { db, TOPICS, GUIDE, TICKET_SIZE, FREE, metaD
   const SIGNS = ctx.window.SIGNS || {};
   const allIds = () => db.prepare('SELECT id FROM questions ORDER BY id').all().map(r => r.id);
   const rows = ids => { if (!ids.length) return []; const m = new Map(db.prepare(`SELECT * FROM questions WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids).map(r => [r.id, r])); return ids.map(i => m.get(i)).filter(Boolean); };
-  const ticketsCount = () => Math.floor(allIds().length / TICKET_SIZE);
+  const ticketsCount = () => Math.ceil(allIds().length / TICKET_SIZE);
   // PUBLIC_URL berilmasa so'rov manzilidan olinadi: sitemap va canonical doim to'liq URL bo'lishi kerak
   const abs = (req, p) => (SITE || `${req.protocol}://${req.get('host')}`) + p;
 
@@ -60,7 +60,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
 
   const FAQ = [
     ["Prava imtihonida nechta savol bo'ladi?", "Nazariy imtihonda 20 ta savol beriladi, ularga 25 daqiqa vaqt ajratiladi va 2 tadan ortiq xato qilinmasligi kerak."],
-    ["Prava testini onlayn qanday mashq qilish mumkin?", "pravauchun.uz saytida biletlar, imtihon rejimi, mavzular bo'yicha testlar, marafon va qo'llanma bor. Bepul tarifda dastlabki biletlar va kuniga bir necha imtihon ochiq."],
+    ["Prava testini onlayn qanday mashq qilish mumkin?", "Oson Hayda saytida biletlar, imtihon rejimi, mavzular bo'yicha testlar, marafon va qo'llanma bor. Bepul tarifda dastlabki biletlar va kuniga bir necha imtihon ochiq."],
     ["Savollar 2026-yilgi qoidalarga mosmi?", "Savollar amaldagi Yo'l harakati qoidalari (VM 172-son qarori va keyingi o'zgarishlar) asosida tuzilgan va o'quv maqsadida mo'ljallangan."],
     ["Chorraha savollarini qanday o'rganish mumkin?", "Saytda yuzlab rasmli chorraha vaziyatlari bor: o'ng tomon qoidasi, asosiy yo'l, tramvay ustunligi, svetofor va tartibga soluvchi ishoralari."],
     ["Testlar telefonda ishlaydimi?", "Ha, sayt telefon, planshet va kompyuterda ishlaydi, ilova o'rnatish shart emas."]
@@ -72,12 +72,12 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
       title: `Prava test 2026 onlayn — avtotest, YHQ biletlari va imtihon | ${BRAND}`,
       desc: `Prava testi onlayn: ${total} ta savol, ${t} ta bilet, haqiqiy imtihon rejimi (20 savol, 25 daqiqa), rasmli chorraha vaziyatlari va YHQ qo'llanmasi. Права тест, тест ПДД Узбекистан онлайн.`,
       h1: "Prava test onlayn — haydovchilik imtihoniga tayyorgarlik",
-      body: `<p>pravauchun.uz — O'zbekiston Yo'l harakati qoidalari (YHQ) bo'yicha onlayn avtotest. ${total} ta savol, ${t} ta prava bileti, imtihon rejimi, rasmli chorraha savollari, yo'l belgilari va qo'llanma bir joyda.</p>
+      body: `<p>Oson Hayda — O'zbekiston Yo'l harakati qoidalari (YHQ) bo'yicha onlayn avtotest. ${total} ta savol, ${t} ta prava bileti, imtihon rejimi, rasmli chorraha savollari, yo'l belgilari va qo'llanma bir joyda.</p>
 <p>Онлайн тест ПДД Республики Узбекистан: билеты, экзамен, разбор вопросов с пояснениями.</p>
 <ul><li><a href="/biletlar">Prava biletlari</a></li><li><a href="/imtihon">Imtihon rejimi</a></li><li><a href="/mavzular">Mavzular bo'yicha test</a></li><li><a href="/qollanma">YHQ qo'llanma</a></li><li><a href="/belgilar">Yo'l belgilari</a></li></ul>
 <h2>Ko'p beriladigan savollar</h2>${FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}`,
       jsonld: [
-        { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, alternateName: ['pravauchun', 'pravauchun avtotest', 'Prava test', 'Avtotest', 'Права тест'], url: abs(req, '/'), inLanguage: 'uz' },
+        { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, alternateName: ['osonhayda', 'Oson Hayda avtotest', 'Prava test', 'Avtotest', 'Права тест'], url: abs(req, '/'), inLanguage: 'uz' },
         { '@context': 'https://schema.org', '@type': 'Organization', name: BRAND, url: abs(req, '/'), logo: abs(req, '/og.png') },
         { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }
       ]
@@ -94,10 +94,10 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
   });
   app.get('/bilet/:n', (req, res, next) => {
     const n = parseInt(req.params.n, 10), ids = allIds().slice((n - 1) * TICKET_SIZE, n * TICKET_SIZE);
-    if (!n || ids.length < TICKET_SIZE) return next();
+    if (!n || !ids.length) return next();
     const qs = rows(ids), free = n <= FREE.tickets;
     render(req, res, {
-      title: `Prava ${n}-bilet — 20 ta savol${free ? ' va javoblar' : ''} | ${BRAND}`,
+      title: `Prava ${n}-bilet — ${ids.length} ta savol${free ? ' va javoblar' : ''} | ${BRAND}`,
       desc: `YHQ ${n}-bilet: ${qs.slice(0, 2).map(r => r.question).join(' ').slice(0, 120)}… Onlayn yeching va natijangizni biling.`,
       h1: `Prava ${n}-bilet`,
       body: qList(qs, free) + `<p><a href="/bilet/${n + 1 <= ticketsCount() ? n + 1 : 1}">Keyingi bilet</a> · <a href="/biletlar">Barcha biletlar</a></p>`,

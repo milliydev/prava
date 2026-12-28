@@ -20,20 +20,26 @@ async function api(path, opts = {}) {
 }
 function logout() { token = ''; showLogin(); }
 function showLogin() {
-  ['panel', 'instrPanel', 'ticketPanel', 'tabs', 'logoutBtn'].forEach(id => $(id).classList.add('hidden'));
-  ['editDlg', 'instrDlg'].forEach(id => $(id).open && $(id).close());
+  ['panel', 'topicPanel', 'userPanel', 'instrPanel', 'ticketPanel', 'backupPanel', 'tabs', 'logoutBtn', 'admStats'].forEach(id => $(id).classList.add('hidden'));
+  ['editDlg', 'instrDlg', 'topicDlg', 'topicDelDlg'].forEach(id => $(id).open && $(id).close());
   $('login').classList.remove('hidden');
+}
+// Mavzular ro'yxati: filtr va savol oynasidagi tanlovlar shu yerdan yangilanadi
+async function refreshTopics() {
+  TOPICS = await api('/admin/topics');
+  const opts = TOPICS.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
+  const cur = $('topicFilter').value;
+  $('topicFilter').innerHTML = '<option value="">Barcha mavzular</option>' + opts;
+  if (TOPICS.some(t => t.id === cur)) $('topicFilter').value = cur;
+  $('fTopic').innerHTML = opts;
 }
 async function showPanel() {
   if (!token) return showLogin();
-  $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); $('instrPanel').classList.add('hidden'); $('ticketPanel').classList.add('hidden'); $('logoutBtn').classList.remove('hidden');
+  $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); $('instrPanel').classList.add('hidden'); $('topicPanel').classList.add('hidden'); $('backupPanel').classList.add('hidden'); $('userPanel').classList.add('hidden'); $('ticketPanel').classList.add('hidden'); $('logoutBtn').classList.remove('hidden');
   document.querySelectorAll('#tabs .chip').forEach(c => c.classList.toggle('on', c.dataset.tab === 'panel'));
-  TOPICS = await (await fetch('/api/topics')).json();
-  const opts = TOPICS.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('');
-  $('topicFilter').innerHTML = '<option value="">Barcha mavzular</option>' + opts;
-  $('fTopic').innerHTML = opts;
+  await refreshTopics();
   $('fImage').innerHTML = '<option value="">Rasmsiz</option>' + Object.entries(SIGNS).map(([k, s]) => `<option value="sign:${k}">Belgi: ${esc(s.n)}</option>`).join('') + '<option value="__custom">Yuklangan rasm</option>';
-  $('tabs').classList.remove('hidden');
+  $('tabs').classList.remove('hidden'); $('admStats').classList.remove('hidden');
   load();
 }
 
@@ -45,13 +51,26 @@ $('loginForm').onsubmit = async e => {
   } catch (err) { $('loginErr').textContent = err.message; }
 };
 $('logoutBtn').onclick = logout;
+$('themeBtn').onclick = () => {
+  const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('yolchi_theme', JSON.stringify(r.dataset.theme)); } catch (e) { }
+};
+const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+function renderStats(st, found) {
+  const total = st.total || 0, ver = st.verified || 0;
+  const card = (c, icon, n, label) => `<div class="card3 adm-stat"><span class="ic ${c}">${SVG(icon)}</span><span><b>${n}</b><small>${label}</small></span></div>`;
+  $('admStats').innerHTML = card('c-indigo', "<path d='M9 6h11M9 12h11M9 18h11'/><path d='M4 6h.01M4 12h.01M4 18h.01'/>", total, 'Jami savollar')
+    + card('c-mint', "<path d='M20 6 9 17l-5-5'/>", ver, 'Tekshirilgan')
+    + card('c-amber', "<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>", total - ver, 'Tekshirilmagan')
+    + card('c-deep', "<circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/>", found, 'Filtr bo\'yicha topildi');
+}
 
 async function load() {
   const q = new URLSearchParams({ page, q: $('search').value.trim(), topic: $('topicFilter').value, verified: $('verFilter').value });
   try {
     const d = await api('/admin/questions?' + q);
     items = d.items;
-    $('statsLine').textContent = `Jami ${d.stats.total} ta savol, ${d.stats.verified || 0} tasi tekshirilgan. Topildi: ${d.total}.`;
+    $('statsLine').textContent = `Savollarni qidiring, tahrirlang va YHQ matni bilan tekshirilganini belgilang.`; renderStats(d.stats, d.total);
     const tname = id => (TOPICS.find(t => t.id === id) || {}).title || id;
     $('rows').innerHTML = items.length ? items.map(it => `<tr>
       <td>${it.id}</td>
@@ -146,7 +165,7 @@ $('editForm').onsubmit = async e => {
   try {
     if (editing) await api('/admin/questions/' + editing.id, { method: 'PUT', json: body });
     else await api('/admin/questions', { method: 'POST', json: body });
-    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi"); load();
+    $('editDlg').close(); toast(editing ? 'Saqlandi' : "Savol qo'shildi — ro'yxat tepasida"); if (!editing) page = 1; load();
     if (!$('ticketPanel').classList.contains('hidden')) loadTickets(curTicket);
   } catch (err) { $('formErr').textContent = err.message; }
 };
@@ -181,6 +200,14 @@ document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => {
   $('panel').classList.toggle('hidden', b.dataset.tab !== 'panel');
   $('instrPanel').classList.toggle('hidden', b.dataset.tab !== 'instrPanel');
   $('ticketPanel').classList.toggle('hidden', b.dataset.tab !== 'ticketPanel');
+  $('topicPanel').classList.toggle('hidden', b.dataset.tab !== 'topicPanel');
+  $('backupPanel').classList.toggle('hidden', b.dataset.tab !== 'backupPanel');
+  $('userPanel').classList.toggle('hidden', b.dataset.tab !== 'userPanel');
+  if (b.dataset.tab === 'userPanel') { uPage = 1; loadUsers(); }
+  if (b.dataset.tab === 'backupPanel') loadBackups();
+  $('admStats').classList.toggle('hidden', b.dataset.tab !== 'panel');
+  if (b.dataset.tab === 'topicPanel') loadTopics();
+  if (b.dataset.tab === 'panel') load();
   if (b.dataset.tab === 'instrPanel') loadInstr();
   if (b.dataset.tab === 'ticketPanel') { closeTicket(); loadTickets(); }
 });
@@ -240,9 +267,9 @@ async function loadTickets(open) {
       (d.leftover ? ` ${d.leftover} ta savol hech bir biletga kirmagan.` : '') + ` Kamchiligi bor savollar: ${d.issues} ta.`;
     $('tGrid').innerHTML = d.tickets.map(t => {
       const bad = t.noExpl + t.duplicates + t.badOptions + t.missingImage;
-      const cls = bad ? 'fail' : t.verified === d.ticketSize ? 'pass' : '';
+      const cls = bad ? 'fail' : t.verified === t.size ? 'pass' : '';
       const tip = `Tekshirilgan: ${t.verified}/${d.ticketSize}; izohsiz: ${t.noExpl}; takroriy: ${t.duplicates}; bir xil variant: ${t.badOptions}; rasmi yo'q: ${t.missingImage}; rasmli: ${t.images}\nMavzular: ${t.topics.map(([k, n]) => tname(k) + ' — ' + n).join(', ')}`;
-      return `<button class="ticket ${cls}" style="font:inherit;cursor:pointer" data-t="${t.number}" title="${esc(tip)}"><b>${t.number}</b><small>${bad ? bad + ' kamchilik' : t.verified + '/' + d.ticketSize + ' ✓'}</small></button>`;
+      return `<button class="ticket ${cls}" style="font:inherit;cursor:pointer" data-t="${t.number}" title="${esc(tip)}"><b>${t.number}</b><small>${bad ? bad + ' kamchilik' : t.verified + '/' + t.size + ' ✓'}${t.size < d.ticketSize ? ' · to\'lmagan' : ''}</small></button>`;
     }).join('') + (d.leftover ? `<button class="ticket" style="font:inherit;cursor:pointer" data-t="0"><b>+${d.leftover}</b><small>biletsiz</small></button>` : '');
     if (open != null) showTicket(open);
   } catch (e) { toast(e.message); }
@@ -293,3 +320,120 @@ $('tRows').onclick = async e => {
     b.disabled = false;
   }
 };
+
+/* ---- Mavzular ---- */
+let editT = null, delT = null;
+const slug = v => v.toLowerCase().replace(/[ʻʼ'`‘’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+async function loadTopics() {
+  try {
+    await refreshTopics();
+    const last = TOPICS.length - 1;
+    $('topicRows').innerHTML = TOPICS.length ? TOPICS.map((t, i) => `<tr>
+      <td>${i + 1}</td>
+      <td><b>${esc(t.title)}</b>${t.description ? `<br><small class="muted">${esc(t.description)}</small>` : ''}</td>
+      <td><code>${esc(t.id)}</code></td>
+      <td><span class="tag ${t.count ? 'ok' : ''}">${t.count} ta</span></td>
+      <td style="white-space:nowrap"><button class="ghost" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Yuqoriga">↑</button> <button class="ghost" data-down="${i}" ${i === last ? 'disabled' : ''} aria-label="Pastga">↓</button> <button class="ghost" data-tedit="${i}">Tahrirlash</button> <button class="ghost" data-tdel="${i}" ${TOPICS.length < 2 ? 'disabled' : ''}>O'chirish</button></td></tr>`).join('')
+      : `<tr><td colspan="5" class="muted">Hali mavzu yo'q. "Mavzu qo'shish" tugmasini bosing.</td></tr>`;
+  } catch (err) { toast(err.message); }
+}
+function openTopic(t) {
+  editT = t || null;
+  $('topicTitle').textContent = t ? 'Mavzuni tahrirlash' : 'Yangi mavzu';
+  $('tpTitle').value = t ? t.title : ''; $('tpDesc').value = t ? t.description || '' : '';
+  $('tpId').value = t ? t.id : ''; $('tpId').disabled = !!t; $('tpId').dataset.auto = t ? '' : '1';
+  $('tpErr').textContent = '';
+  $('topicDlg').showModal(); $('tpTitle').focus();
+}
+$('addTopic').onclick = () => openTopic(null);
+$('tpCancel').onclick = () => $('topicDlg').close();
+$('tpTitle').oninput = () => { if ($('tpId').dataset.auto) $('tpId').value = slug($('tpTitle').value); };
+$('tpId').oninput = () => { $('tpId').dataset.auto = ''; };
+$('topicForm').onsubmit = async e => {
+  e.preventDefault(); $('tpErr').textContent = '';
+  const body = { title: $('tpTitle').value.trim(), description: $('tpDesc').value.trim(), id: slug($('tpId').value) };
+  try {
+    if (editT) await api('/admin/topics/' + encodeURIComponent(editT.id), { method: 'PUT', json: body });
+    else await api('/admin/topics', { method: 'POST', json: body });
+    $('topicDlg').close(); toast(editT ? 'Mavzu saqlandi' : "Mavzu qo'shildi"); loadTopics();
+  } catch (err) { $('tpErr').textContent = err.message; }
+};
+$('topicRows').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.tedit) return openTopic(TOPICS[+b.dataset.tedit]);
+  if (b.dataset.tdel) {
+    delT = TOPICS[+b.dataset.tdel];
+    $('tdTitle').textContent = `"${delT.title}" mavzusini o'chirish`;
+    $('tdText').textContent = delT.count ? `Bu mavzuda ${delT.count} ta savol bor. Ular tanlangan mavzuga o'tkaziladi, keyin mavzu o'chiriladi.` : "Bu mavzuda savol yo'q. Mavzu o'chiriladi.";
+    $('tdMoveBox').classList.toggle('hidden', !delT.count);
+    $('tdMove').innerHTML = TOPICS.filter(t => t.id !== delT.id).map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
+    $('tdErr').textContent = '';
+    return $('topicDelDlg').showModal();
+  }
+  const i = +(b.dataset.up ?? b.dataset.down), j = b.dataset.up !== undefined ? i - 1 : i + 1;
+  const ids = TOPICS.map(t => t.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+  try { await api('/admin/topics-order', { method: 'POST', json: { ids } }); loadTopics(); } catch (err) { toast(err.message); }
+};
+$('tdCancel').onclick = () => $('topicDelDlg').close();
+$('topicDelForm').onsubmit = async e => {
+  e.preventDefault(); $('tdErr').textContent = '';
+  const q = delT.count ? '?moveTo=' + encodeURIComponent($('tdMove').value) : '';
+  try {
+    const d = await api('/admin/topics/' + encodeURIComponent(delT.id) + q, { method: 'DELETE' });
+    $('topicDelDlg').close(); toast(d.moved ? `Mavzu o'chirildi, ${d.moved} ta savol o'tkazildi` : "Mavzu o'chirildi"); loadTopics();
+  } catch (err) { $('tdErr').textContent = err.message; }
+};
+
+/* ---- Zaxira nusxalar ---- */
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
+const bkKind = n => n.includes('-qolda') ? 'qo\'lda' : n.includes('-kunlik') ? 'kunlik' : n.includes('-ochirishdan') ? 'o\'chirishdan oldin' : '';
+async function loadBackups() {
+  try {
+    const d = await api('/admin/backups');
+    $('bkInfo').innerHTML = (d.persistent ? '<b style="color:var(--ok)">✓ Ma\'lumotlar doimiy diskda saqlanmoqda.</b>' : '<b style="color:var(--warn)">Lokal rejim:</b> ma\'lumotlar loyiha papkasida.')
+      + ` <span class="muted">Zaxiralar papkasi: <code>${esc(d.dir)}</code>. Oxirgi ${d.keep} ta nusxa saqlanadi.</span>`;
+    $('bkRows').innerHTML = d.items.length ? d.items.map(b => `<tr><td><code>${esc(b.name)}</code> <span class="tag">${bkKind(b.name)}</span></td>
+      <td>${new Date(b.at).toLocaleString('ru-RU')}</td><td>${kb(b.size)}</td>
+      <td><button class="ghost" data-bk="${esc(b.name)}">Yuklab olish</button></td></tr>`).join('')
+      : `<tr><td colspan="4" class="muted">Hali zaxira yo'q. "Hozir zaxira olish" tugmasini bosing.</td></tr>`;
+  } catch (err) { toast(err.message); }
+}
+$('bkNow').onclick = async () => {
+  $('bkNow').disabled = true;
+  try { const d = await api('/admin/backups', { method: 'POST' }); toast('Zaxira olindi: ' + d.name); loadBackups(); }
+  catch (err) { toast(err.message); }
+  $('bkNow').disabled = false;
+};
+$('bkRows').onclick = async e => {
+  const b = e.target.closest('[data-bk]'); if (!b) return;
+  try {
+    const r = await fetch('/api/admin/backups/' + encodeURIComponent(b.dataset.bk), { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401) { logout(); throw new Error('Sessiya tugadi, qayta kiring'); }
+    if (!r.ok) throw new Error('Yuklab bo\'lmadi');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: b.dataset.bk });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (err) { toast(err.message); }
+};
+
+/* ---- Foydalanuvchilar ---- */
+let uPage = 1, uT;
+const dt = ms => ms ? new Date(ms).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+async function loadUsers() {
+  try {
+    const d = await api('/admin/users?' + new URLSearchParams({ page: uPage, q: $('uSearch').value.trim() }));
+    const st = d.stats || {}, card = (c, icon, n, l) => `<div class="card3 adm-stat"><span class="ic ${c}">${SVG(icon)}</span><span><b>${n || 0}</b><small>${l}</small></span></div>`;
+    $('uStats').innerHTML = card('c-indigo', "<circle cx='9' cy='8' r='4'/><path d='M2 21c1-4 3.8-6 7-6s6 2 7 6'/>", st.total, 'Jami foydalanuvchi')
+      + card('c-mint', "<path d='M22 12h-4l-3 9L9 3l-3 9H2'/>", st.active24h, 'Oxirgi 24 soatda faol')
+      + card('c-amber', "<path d='M12 5v14M5 12h14'/>", st.new24h, 'Oxirgi 24 soatda yangi');
+    $('uInfo').innerHTML = d.bot ? "Telegram bot orqali kirgan foydalanuvchilar. Har birining progressi va yechgan testlari serverda saqlanadi."
+      : '<b style="color:var(--warn)">Telegram bot ulanmagan.</b> Serverga <code>BOT_TOKEN</code>, <code>BOT_USERNAME</code> va <code>PUBLIC_URL</code> qo\'shing — shunda foydalanuvchilar bot orqali kira boshlaydi.';
+    $('uRows').innerHTML = d.items.length ? d.items.map(u => `<tr>
+      <td><b>${esc([u.first_name, u.last_name].filter(Boolean).join(' ') || '—')}</b>${u.premium_until > Date.now() ? ' <span class="tag ok">premium</span>' : ''}</td>
+      <td>${u.username ? `<a href="https://t.me/${esc(u.username)}" target="_blank" rel="noopener">@${esc(u.username)}</a>` : ''}<br><small class="muted">ID ${u.tg_id}${u.bot_started ? ' · botda' : ''}</small></td>
+      <td>${u.attempts}</td><td><small>${dt(u.last_seen_at)}</small></td><td><small>${dt(u.created_at)}</small></td></tr>`).join('')
+      : `<tr><td colspan="5" class="muted">Hali foydalanuvchi yo'q.</td></tr>`;
+    $('uPager').innerHTML = d.pages > 1 ? `<button class="btn secondary small" ${uPage <= 1 ? 'disabled' : ''} data-up="-1">Oldingi</button><span class="muted">${uPage} / ${d.pages}</span><button class="btn secondary small" ${uPage >= d.pages ? 'disabled' : ''} data-up="1">Keyingi</button>` : '';
+  } catch (err) { toast(err.message); }
+}
+$('uSearch').oninput = () => { clearTimeout(uT); uT = setTimeout(() => { uPage = 1; loadUsers(); }, 300); };
+$('uPager').onclick = e => { const b = e.target.closest('[data-up]'); if (b) { uPage += +b.dataset.up; loadUsers(); } };

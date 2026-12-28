@@ -6,9 +6,15 @@ const curKey = () => USE_PATH ? location.pathname : location.hash;
 function go(p) { if (USE_PATH) { history.pushState(null, '', p); router(); } else location.hash = '#' + p; }
 
 const $app = document.getElementById('app');
+// Serverga sinxronlanadigan progress kalitlari (Telegram orqali kirganda)
+const SYNC_KEYS = ['mistakes', 'tickets', 'exam', 'answered', 'streak', 'marathon', 'quizBest'];
 const store = {
   get(k, d) { try { const v = localStorage.getItem('yolchi_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('yolchi_' + k, JSON.stringify(v)); } catch (e) {} }
+  set(k, v, ts) {
+    try { localStorage.setItem('yolchi_' + k, JSON.stringify(v)); } catch (e) {}
+    if (SYNC_KEYS.includes(k)) { const m = this.get('_ts', {}); m[k] = ts || Date.now(); try { localStorage.setItem('yolchi__ts', JSON.stringify(m)); } catch (e) {} if (!ts) sync.schedule(); }
+  },
+  del(k) { try { localStorage.removeItem('yolchi_' + k); } catch (e) {} }
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -38,8 +44,67 @@ function loadEnd() {
   }, Math.max(0, BAR_MIN - (Date.now() - barAt)));
 }
 const skeleton = () => `<div class="skel" role="status" aria-label="Yuklanmoqda"><div class="sk sk-h"></div><div class="sk sk-p"></div><div class="sk sk-p short"></div><div class="sk-grid">${'<div class="sk sk-card"></div>'.repeat(6)}</div></div>`;
+/* ================= Foydalanuvchi (Telegram Mini App) ================= */
+const TG = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+const session = { token: store.get('utoken', ''), user: store.get('user', null) };
+const sync = {
+  t: null,
+  schedule() { if (!session.token) return; clearTimeout(this.t); this.t = setTimeout(() => this.push(), 2000); },
+  // faqat serverdagidan yangiroq kalitlar yuboriladi; server ham "yangisi yutadi" qoidasi bilan birlashtiradi
+  async push(keepalive) {
+    clearTimeout(this.t); if (!session.token) return;
+    const ts = store.get('_ts', {}), sent = store.get('_sent', {}), data = {};
+    SYNC_KEYS.forEach(k => { if (ts[k] && ts[k] > (sent[k] || 0)) data[k] = { v: store.get(k, null), t: ts[k] }; });
+    if (!Object.keys(data).length) return;
+    try {
+      const r = await fetch('/api/state', { method: 'PUT', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json', 'X-User-Token': session.token }, body: JSON.stringify({ data }) });
+      if (r.status === 401) return logoutUser();
+      if (r.ok) { Object.keys(data).forEach(k => sent[k] = data[k].t); store.set('_sent', sent); }
+    } catch (e) { /* internet yo'q — keyingi o'zgarishda yana yuboriladi */ }
+  },
+  async pull() {
+    const r = await fetch('/api/state', { headers: { 'X-User-Token': session.token } });
+    if (r.status === 401) return logoutUser();
+    if (!r.ok) return;
+    const d = await r.json(), ts = store.get('_ts', {}), sent = store.get('_sent', {});
+    for (const [k, e] of Object.entries(d.data || {})) {
+      if (!SYNC_KEYS.includes(k)) continue;
+      if (!ts[k] || e.t > ts[k]) store.set(k, e.v, e.t);
+      sent[k] = Math.max(sent[k] || 0, e.t);
+    }
+    store.set('_sent', sent);
+    if (d.user) { session.user = d.user; store.set('user', d.user); }
+    this.push();
+  }
+};
+function logoutUser() { session.token = ''; session.user = null; store.del('utoken'); store.del('user'); }
+async function loginTelegram() {
+  if (!TG) return;
+  try { TG.ready(); TG.expand(); TG.setHeaderColor && TG.setHeaderColor(document.documentElement.dataset.theme === 'light' ? '#F5F6FF' : '#0B0E2E'); } catch (e) {}
+  const r = await fetch('/api/auth/telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData }) });
+  if (!r.ok) return;
+  const d = await r.json();
+  // Bitta qurilmada boshqa Telegram akkaunt ochilsa — oldingi odamning progressi aralashmasin
+  if (session.user && session.user.id !== d.user.id) { SYNC_KEYS.concat(['_ts', '_sent']).forEach(k => store.del(k)); }
+  session.token = d.token; session.user = d.user;
+  store.set('utoken', d.token); store.set('user', d.user);
+}
+async function bootUser() {
+  try {
+    await loginTelegram();
+    if (session.token) await sync.pull();
+  } catch (e) { /* tarmoq xatosi: sayt mahalliy progress bilan ishlayveradi */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync.push(true); });
+window.addEventListener('pagehide', () => sync.push(true));
+// Yakunlangan test natijasi tarixga yoziladi
+function saveAttempt(a) {
+  if (!session.token) return;
+  fetch('/api/attempts', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-User-Token': session.token }, body: JSON.stringify(a) }).catch(() => {});
+}
+
 async function api(path, opts = {}) {
-  opts.headers = { ...(opts.headers || {}), 'X-Device-Id': DEVICE };
+  opts.headers = { ...(opts.headers || {}), 'X-Device-Id': DEVICE, ...(session.token ? { 'X-User-Token': session.token } : {}) };
   loadStart();
   try {
     const r = await fetch('/api' + path, opts);
@@ -83,7 +148,13 @@ const progress = {
   exam: () => store.get('exam', { tests: 0, passed: 0, best: null }),
   saveExam(right, passed) { const s = this.exam(); s.tests++; if (passed) s.passed++; s.best = Math.max(s.best ?? 0, right); store.set('exam', s); },
   answered: () => store.get('answered', 0),
-  incAnswered() { store.set('answered', this.answered() + 1); }
+  incAnswered() {
+    store.set('answered', this.answered() + 1);
+    const day = d => d.toISOString().slice(0, 10), today = day(new Date()), y = day(new Date(Date.now() - 864e5));
+    const s = store.get('streak', { last: '', n: 0 });
+    if (s.last !== today) store.set('streak', { last: today, n: s.last === y ? s.n + 1 : 1 });
+  },
+  streak() { const s = store.get('streak', { last: '', n: 0 }), d = Date.now(); return [new Date(d), new Date(d - 864e5)].some(x => x.toISOString().slice(0, 10) === s.last) ? s.n : 0; }
 };
 
 /* ================= Router ================= */
@@ -99,7 +170,7 @@ async function router() {
   setNav(route);
   window.scrollTo(0, 0);
   const fn = routes[route] || notFound;
-  document.title = (TITLES[route] || 'Prava test onlayn') + ' — pravauchun.uz';
+  document.title = (TITLES[route] || 'Prava test onlayn') + ' — Oson Hayda';
   const id = ++navId;
   loadStart();
   // ma'lumot tez kelsa skelet ko'rinmaydi, sekin kelsa bo'sh joy o'rniga chiqadi
@@ -122,70 +193,72 @@ if (!USE_PATH && location.pathname.length > 1 && !location.hash && /^https?:$/.t
 function notFound() { $app.innerHTML = `<div class="page-head"><h1>Sahifa topilmadi</h1><p>Bunday sahifa yo'q. Bosh sahifadan kerakli bo'limni tanlang.</p></div><a class="btn" href="${H}/">Bosh sahifa</a>`; }
 
 /* ================= Bosh sahifa ================= */
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
-  ticket: '<svg viewBox="0 0 26 26"><rect x="3" y="5" width="20" height="16" rx="3" fill="none" stroke="var(--blue)" stroke-width="2.5"/><path d="M8 11h10M8 15h6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
-  clock: '<svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="none" stroke="var(--blue)" stroke-width="2.5"/><path d="M13 7v6l4 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>',
-  bolt: '<svg viewBox="0 0 26 26"><path d="M15 2 5 15h7l-1 9 10-13h-7z" fill="var(--yellow)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
-  book: '<svg viewBox="0 0 26 26"><path d="M4 5h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM22 5h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round"/></svg>',
-  warn: '<svg viewBox="0 0 26 26"><path d="M13 3 24 22H2z" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 10v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="13" cy="19" r="1.4" fill="currentColor"/></svg>',
-  user: '<svg viewBox="0 0 26 26"><circle cx="13" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4.5 22c1.2-4.5 4.4-6.5 8.5-6.5s7.3 2 8.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  star: '<svg viewBox="0 0 26 26"><path d="M13 3l3 6.5 7 .8-5.2 4.8 1.5 7L13 18.6 6.7 22l1.5-7L3 10.3l7-.8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
-  road: '<svg viewBox="0 0 26 26"><path d="M8 3 4 23M18 3l4 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M13 4v3M13 11v4M13 19v3" stroke="var(--yellow)" stroke-width="2.5" stroke-linecap="round"/></svg>',
-  list: '<svg viewBox="0 0 26 26"><path d="M9 7h13M9 13h13M9 19h13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="4.5" cy="7" r="1.8" fill="var(--blue)"/><circle cx="4.5" cy="13" r="1.8" fill="var(--blue)"/><circle cx="4.5" cy="19" r="1.8" fill="var(--blue)"/></svg>'
+  ticket: ic('<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 9v6"/>'),
+  clock: ic('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'),
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
+  bolt: ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  book: ic('<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>'),
+  cap: ic('<path d="M12 3 2 8l10 5 10-5z"/><path d="M6 10.5V16c3 2.5 9 2.5 12 0v-5.5"/>'),
+  warn: ic('<path d="M12 3 22 20H2z"/><path d="M12 10v4M12 17h.01"/>'),
+  heart: ic('<path d="M19.5 12.6 12 20l-7.5-7.4A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 7.5 6.2z"/><path d="m12 8.5-1.5 3h3L12 15"/>'),
+  user: ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/>'),
+  star: ic('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+  road: ic('<path d="M7 3 3 21M17 3l4 18"/><path d="M12 4v3M12 11v3M12 18v2"/>'),
+  list: ic('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'),
+  chat: ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>'),
+  gift: ic('<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.5 7 8 12 8zm0 0s1.5-5 4-4.5S17 8 12 8z"/>'),
+  fire: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.4 1.2-3.9 2.3-5 .3 1.6 1 2.6 2 3 0-3.2-.8-5.8.7-9z" fill="currentColor"/></svg>'
 };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 async function home() {
   const m = await meta(), u = await me();
-  const pro = u.premium ? '' : ' <span class="pro">PRO</span>';
-  const ex = progress.exam(), tk = progress.tickets();
-  const solved = Object.values(tk).filter(t => t.total - t.right <= 2).length;
+  const pro = u.premium ? '' : '<span class="pro">PRO</span>';
+  const ex = progress.exam(), tk = progress.tickets(), mist = progress.mistakes().length;
+  const passed = Object.values(tk).filter(t => t.total - t.right <= m.exam.maxErrors).length;
+  const tried = Object.keys(tk).length;
+  const mm = store.get('marathon', null), mDone = mm ? Object.keys(mm.ans).length : 0;
+  const answered = progress.answered(), streak = progress.streak();
+  // tayyorgarlik: o'tilgan biletlar ulushi (60%) + marafon qamrovi (40%)
+  const ready = Math.min(100, Math.round(pct(passed, m.tickets) * .6 + pct(mDone, m.total) * .4));
+  const note = !answered ? "Birinchi biletni yeching — natijangiz shu yerda ko'rinadi."
+    : ready >= 85 ? "Ajoyib! Imtihonga tayyorsiz — bir-ikki marta imtihon rejimida mashq qiling."
+    : mist ? `${mist} ta xato savolni takrorlasangiz, natija tezroq oshadi.` : "Yaxshi ketyapsiz — biletlarni davom ettiring.";
+  const tile = (href, color, icon, title, sub, extra = '') => `<a class="tile ${color}" href="${H}${href}"><span class="ic ${color}">${icon}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${extra}</a>`;
   $app.innerHTML = `
-  <section class="hero-band fade">
-    <div class="hero">
-      <span class="pill"><i class="dot"></i>O'zbek tilidagi prava test platformasi</span>
-      <h1 class="display">Prava imtihoniga noldan tayyorlaning — oson va tushunarli</h1>
-      <p>Yo'l harakati qoidalari bo'yicha ${m.total} ta savol, ${m.tickets} ta bilet va rasmli chorraha vaziyatlari. Imtihon sharti: ${m.exam.size} ta savol, ${m.exam.minutes} daqiqa, ${m.exam.maxErrors} tagacha xato.</p>
-      <div class="hero-actions"><a class="btn btn-mint btn-lg" href="${H}/imtihon">Imtihonni boshlash</a><a class="btn btn-glass btn-lg" href="${H}/biletlar">Biletlarni ko'rish</a></div>
-      <div class="laptop">
-        <div class="float-card fc-left"><span class="fc-ic ok">✓</span><span>Rasmli savollar<small>har bir biletda</small></span></div>
-        <div class="float-card fc-right"><span class="fc-ic">⏱</span><span>${m.exam.minutes} daqiqa<small>haqiqiy imtihon kabi</small></span></div>
-        <div class="laptop-screen"><div class="laptop-inner">
-          <div class="laptop-main">
-            <div class="lm-top"><span>1-bilet · 3-savol</span><span class="lm-time">18:42</span></div>
-            <b class="lm-q">Chorrahadan qaysi transport vositasi birinchi bo'lib o'tadi?</b>
-            <div class="lm-body">
-              <div class="lm-scene">${renderScene({ t: 'main', c: [{ a: 'S', m: 'L' }, { a: 'N', m: 'S' }, { a: 'E', m: 'R' }] })}</div>
-              <div class="lm-ans">
-                <div><i>F1</i>A avtomobil</div>
-                <div class="ok"><i>F2</i>B avtomobil</div>
-                <div><i>F3</i>C avtomobil</div>
-              </div>
-            </div>
-          </div>
-          <div class="laptop-side">
-            <b>Sizning natijangiz</b>
-            <div class="side-stat"><span>Javob bergan savollar</span><b>${progress.answered()}</b></div>
-            <div class="side-stat"><span>Yechilgan biletlar</span><b>${solved} / ${m.tickets}</b></div>
-            <div class="side-stat"><span>Imtihon mashqlari</span><b>${ex.tests}</b></div>
-            <div class="side-stat now"><span>Eng yaxshi natija</span><b>${ex.best === null ? '—' : ex.best + '/' + m.exam.size}</b></div>
-          </div>
-        </div></div>
-        <div class="laptop-base"></div>
+  <section class="dash fade">
+    <div class="ready">
+      <div class="ready-top">
+        <div><small>${session.user ? `Salom, ${esc(session.user.first_name)}! · ` : ''}Tayyorgarlik darajasi</small><b class="ready-pct">${ready}<sup>%</sup></b></div>
+        <div class="ready-side">
+          ${streak ? `<span class="streak">${ICONS.fire}${streak} kun ketma-ket</span>` : ''}
+          <div class="counts"><span class="ok" title="O'tilgan biletlar">✓ ${passed}</span><span class="bad" title="Takrorlash kerak bo'lgan savollar">✕ ${mist}</span><span class="mu" title="Javob berilgan savollar">${answered} javob</span></div>
+        </div>
       </div>
+      <div class="meter" role="progressbar" aria-label="Tayyorgarlik" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ready}"><i style="width:${ready}%"></i></div>
+      <p class="ready-note">${note}${!session.user && m.bot ? ` <a href="https://t.me/${esc(m.bot)}" target="_blank" rel="noopener">Natijalarni saqlash uchun Telegram orqali kiring →</a>` : ''}</p>
     </div>
+    <a class="promo" href="${H}/tarif">${ICONS.gift}<span><b>${u.open ? 'Hammasi bepul' : u.premium ? 'Premium faol' : 'Premium'}</b><br><small>${u.open ? 'vaqtincha barcha bo\'limlar ochiq' : u.premium ? new Date(u.premium_until).toLocaleDateString('ru-RU') + ' gacha' : "10 000 so'mdan"}</small></span></a>
   </section>
-  <h2 class="h2 home-h2">Bo'limlar</h2>
+  <section class="bigcards">
+    <a class="bigcard" href="${H}/imtihon"><span class="bc-tx"><b>Imtihon</b><small>${m.exam.size} savol · ${m.exam.minutes} daqiqa · ${m.exam.maxErrors} xato</small></span><span class="bc-ic">${ICONS.play}</span></a>
+    <a class="bigcard b-mint" href="${H}/biletlar"><span class="bc-tx"><b>Biletlar</b><small>${passed} / ${m.tickets} o'tildi</small><span class="bc-bar"><i style="width:${pct(passed, m.tickets)}%"></i></span></span><span class="bc-ic">${ICONS.ticket}</span></a>
+    <a class="bigcard b-deep" href="${H}/marafon"><span class="bc-tx"><b>Marafon</b><small>${mDone ? `${mDone} / ${m.total} savol` : `Barcha ${m.total} savol ketma-ket`}</small>${mDone ? `<span class="bc-bar"><i style="width:${pct(mDone, m.total)}%"></i></span>` : ''}</span><span class="bc-ic">${ICONS.road}</span></a>
+  </section>
+  <h2 class="home-h2">Bo'limlar <small>${m.total} ta savol bazada</small></h2>
   <div class="tiles">
-    <a class="tile" href="${H}/biletlar"><span class="ic">${ICONS.ticket}</span><span><b>Biletlar</b><small>${m.tickets} ta bilet, har birida ${m.ticketSize} ta savol</small></span></a>
-    <a class="tile" href="${H}/imtihon"><span class="ic">${ICONS.clock}</span><span><b>Imtihon rejimi</b><small>Tasodifiy savollar va taymer</small></span></a>
-    <a class="tile" href="${H}/mavzular"><span class="ic">${ICONS.list}</span><span><b>Mavzular bo'yicha</b><small>Qiyin bo'limlarni alohida mashq qiling</small></span></a>
-    <a class="tile" href="${H}/marafon"><span class="ic">${ICONS.road}</span><span><b>Marafon${pro}</b><small>Barcha ${m.total} ta savolni ketma-ket yeching</small></span></a>
-    <a class="tile" href="${H}/viktorina"><span class="ic">${ICONS.bolt}</span><span><b>Viktorina${pro}</b><small>Tez javob bering — ko'proq ball oling</small></span></a>
-    <a class="tile" href="${H}/qollanma"><span class="ic">${ICONS.book}</span><span><b>Qo'llanma</b><small>Qoidalar sodda tilda, boblar bo'yicha</small></span></a>
-    <a class="tile" href="${H}/instruktorlar"><span class="ic">${ICONS.user}</span><span><b>Instruktorlar</b><small>Ayol va erkak instruktorlar, narx va vaqtlar</small></span></a>
-    <a class="tile" href="${H}/tarif"><span class="ic">${ICONS.star}</span><span><b>${u.premium ? 'Premium faol' : 'Tariflar'}</b><small>${u.open ? 'Vaqtincha hammasi bepul' : u.premium ? new Date(u.premium_until).toLocaleDateString('ru-RU') + ' gacha' : "10 000 so'mdan — barcha biletlar va bo'limlar"}</small></span></a>
-    <a class="tile" href="${H}/xatolar"><span class="ic">${ICONS.warn}</span><span><b>Xatolar ustida ishlash${pro}</b><small>${progress.mistakes().length ? progress.mistakes().length + ' ta savol takrorlashni kutmoqda' : 'Hozircha xato yo\'q'}</small></span></a>
+    ${tile('/mavzular', 'c-indigo', ICONS.list, "Mavzular", "Qiyin bo'limlarni alohida mashq qiling")}
+    ${tile('/xatolar', 'c-red', ICONS.heart, 'Xatolar' + pro, mist ? `${mist} ta savol takrorlashni kutmoqda` : "Hozircha xato yo'q", mist ? `<em class="badge">${mist}</em>` : '')}
+    ${tile('/viktorina', 'c-amber', ICONS.bolt, 'Viktorina' + pro, "15 soniyada javob bering, ball yig'ing", store.get('quizBest', 0) ? `<em class="badge">${store.get('quizBest', 0)}</em>` : '')}
+    ${tile('/qollanma', 'c-mint', ICONS.cap, "Qo'llanma", "Qoidalar sodda tilda, boblar bo'yicha")}
+    ${tile('/belgilar', 'c-red', ICONS.warn, "Yo'l belgilari", "Shakli va rangidan tanib oling")}
+    ${tile('/instruktorlar', 'c-deep', ICONS.user, 'Instruktorlar', "Narx, mashina va bo'sh vaqtlar")}
+    ${tile('/imtihon', 'c-mint', ICONS.clock, 'Imtihon natijalari', ex.tests ? `${ex.passed} / ${ex.tests} muvaffaqiyatli` : 'Hali topshirilmagan', ex.tests ? `<i class="bar"><i style="width:${pct(ex.passed, ex.tests)}%"></i></i>` : '')}
+    <button class="tile c-indigo" id="aiTile" type="button"><span class="ic c-indigo">${ICONS.chat}</span><span class="tx"><b>AI yordamchi</b><small>Tushunmagan qoidani so'rang</small></span></button>
   </div>
 `;
+  document.getElementById('aiTile').onclick = () => aiToggle(true);
 }
 
 /* ================= Biletlar ================= */
@@ -226,7 +299,7 @@ async function topic(id) {
   const [list, qs] = await Promise.all([api('/topics'), api('/topics/' + encodeURIComponent(id))]);
   const t = list.find(x => x.id === id);
   if (!qs.length) { $app.innerHTML = `<div class="page-head"><h1>${esc(t ? t.title : 'Mavzu')}</h1></div><div class="empty">Bu mavzuda hali savollar yo'q.</div>`; return; }
-  runTest({ title: t ? t.title : 'Mavzu', questions: qs, mode: 'topic' });
+  runTest({ title: t ? t.title : 'Mavzu', questions: qs, mode: 'topic', topicId: id });
 }
 
 /* ================= Xatolar ================= */
@@ -253,7 +326,7 @@ function voiceToggle(src) {
   if (voice.paused) voice.play().catch(() => {}); else voice.pause();
 }
 function runTest(cfg) {
-  const S = { ...cfg, i: 0, ans: {}, showExp: {}, left: cfg.seconds || 0, done: false, hash: curKey() };
+  const S = { ...cfg, i: 0, ans: {}, showExp: {}, left: cfg.seconds || 0, done: false, hash: curKey(), started: Date.now() };
   if (cfg.saved) {
     S.questions.forEach((q, n) => { if (cfg.saved[q.id] !== undefined) S.ans[n] = cfg.saved[q.id]; });
     const firstOpen = S.questions.findIndex((q, n) => S.ans[n] === undefined);
@@ -368,6 +441,8 @@ function runTest(cfg) {
       verdict = w === 0 ? "Barcha javoblar to'g'ri" : `${w} ta xato`;
       color = w <= 2 ? 'var(--green)' : 'var(--ink)';
     }
+    saveAttempt({ mode: S.mode, ref: S.mode === 'ticket' ? String(S.ticket) : S.mode === 'topic' ? (S.topicId || '') : '', total, correct: r,
+      passed: S.mode === 'exam' ? (answeredAll && wrong() <= S.maxErrors) : w <= 2, seconds: Math.round((Date.now() - S.started) / 1000) });
     const wrongList = S.questions.map((q, i) => ({ q, a: S.ans[i] })).filter(x => x.a !== x.q.correct);
     $app.innerHTML = `<section class="result fade"><div class="panel result-card">
       <div class="big display" style="color:${color}">${r}/${total}</div>
@@ -466,6 +541,7 @@ async function quiz() {
   }
   function end() {
     const best = store.get('quizBest', 0), record = score > best;
+    saveAttempt({ mode: 'quiz', ref: String(score), total: Q.length, correct: rightN, passed: rightN >= Q.length - 2, seconds: 0 });
     if (record) store.set('quizBest', score);
     $app.innerHTML = `<section class="result fade"><div class="panel result-card"><div class="big display">${score}</div>
       <div class="verdict display">${record ? 'Yangi rekord' : `${rightN} ta to'g'ri javob`}</div>
@@ -576,7 +652,7 @@ async function aiAsk(messages) {
   if (!USE_PATH) { // Claude ichidagi namunaviy sahifa
     if (sampleNS === undefined) sampleNS = window.claude ? await window.claude.use('sample') : null;
     if (!sampleNS) throw new Error("AI bu ko'rinishda mavjud emas");
-    const sys = "Sen pravauchun.uz saytining yordamchisisan: O'zbekiston Yo'l harakati qoidalari, belgilar, chorrahalar va haydovchilik imtihoni bo'yicha foydalanuvchi tilida (odatda o'zbek, lotin) qisqa va tushunarli javob ber (2–6 gap). Raqamga ishonching komil bo'lmasa, rasmiy YHQ matnini tekshirishni tavsiya qil. Mavzudan tashqari savollarga javob berma.";
+    const sys = "Sen Oson Hayda saytining yordamchisisan: O'zbekiston Yo'l harakati qoidalari, belgilar, chorrahalar va haydovchilik imtihoni bo'yicha foydalanuvchi tilida (odatda o'zbek, lotin) qisqa va tushunarli javob ber (2–6 gap). Raqamga ishonching komil bo'lmasa, rasmiy YHQ matnini tekshirishni tavsiya qil. Mavzudan tashqari savollarga javob berma.";
     const conv = messages.map((m, i) => ({ role: m.role, content: i === 0 ? sys + "\n\n" + m.content : m.content }));
     const r = await sampleNS(conv, { modelTier: 'quick', cache: false });
     return r.text;
@@ -628,5 +704,7 @@ function aiExplain(q, chosen) {
 }
 aiMount();
 
-me(); // sahifa kodi bilan parallel yuklanadi
-router().finally(() => document.documentElement.classList.remove('booting'));
+// Telegram ichida: avval kirish va progressni olish (4 soniyadan ko'p kutilmaydi), keyin sahifa chiziladi
+Promise.race([bootUser(), new Promise(r => setTimeout(r, 4000))])
+  .then(() => { ME = null; me(); return router(); })
+  .finally(() => document.documentElement.classList.remove('booting'));

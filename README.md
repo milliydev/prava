@@ -1,4 +1,4 @@
-# pravauchun.uz — haydovchilik imtihoniga tayyorgarlik sayti
+# Oson Hayda — haydovchilik imtihoniga tayyorgarlik sayti
 
 Biletlar, imtihon rejimi, mavzular bo'yicha mashq, viktorina, qo'llanma, belgilar katalogi va xatolar ustida ishlash. Savollar sizning serveringizdagi SQLite bazasida saqlanadi va `/admin` sahifasidan boshqariladi.
 
@@ -13,6 +13,30 @@ data/yolchi.db          — ma'lumotlar bazasi (avtomatik yaratiladi)
 public/                 — sayt (index.html) va admin panel (admin.html)
 public/uploads/         — admin panel orqali yuklangan rasmlar
 ```
+
+## Ma'lumotlar saqlanishi (muhim)
+
+Admin paneldan qo'shilgan savollar, mavzular, instruktorlar va buyurtmalar SQLite bazasida, rasm va ovozlar `uploads` papkasida saqlanadi. Ular faqat admin o'zi o'chirgandagina yo'qoladi:
+
+- **Doimiy disk.** Ishlab turgan saytda (`NODE_ENV=production` yoki Railway) `DATA_DIR` (VPS) yoki Railway Volume bo'lmasa, server **ishga tushmaydi**. Railway: servisga Volume ulang (masalan `/data`). VPS: `DATA_DIR=/var/lib/osonhayda` — kod papkasidan tashqarida.
+- **Namunalar bir marta yuklanadi.** Boshlang'ich savollar, mavzular va namuna instruktor faqat birinchi ishga tushishda qo'shiladi; hammasini o'chirsangiz ham qaytib kelmaydi.
+- **Avtomatik zaxira.** Baza har kuni va har bir o'chirishdan oldin `DATA_DIR/backups` papkasiga nusxalanadi (oxirgi 60 tasi). Admin panel → "Zaxira" bo'limidan nusxa olish va kompyuterga yuklab olish mumkin. Oyiga bir marta yuklab oling.
+- **Zaxiradan tiklash:** serverni to'xtating, `rulda.db` ni zaxira fayli bilan almashtiring (`rulda.db-wal` va `rulda.db-shm` ni o'chiring), serverni qayta ishga tushiring.
+
+## Telegram bot va foydalanuvchilar
+
+Odamlar botga kiradi → "🚗 Testni boshlash" tugmasini bosadi → sayt Telegram ichida (Mini App) ochiladi va odam ismi bilan avtomatik tanib olinadi (parol kerak emas). Har bir foydalanuvchining progressi (biletlar, xatolar, marafon, viktorina) va yechgan testlari tarixi serverda saqlanadi — telefon almashsa ham yo'qolmaydi.
+
+1. @BotFather → `/newbot` → tokenni oling.
+2. Serverga qo'shing: `BOT_TOKEN`, `BOT_USERNAME`, `PUBLIC_URL=https://sizning-domen.uz` (https shart).
+3. Serverni qayta ishga tushiring — webhook va bot menyusidagi "Testlar" tugmasi avtomatik o'rnatiladi (logda "Telegram bot ulandi").
+4. @BotFather → Bot Settings → Configure Mini App → manzil sifatida `PUBLIC_URL` ni bering (ixtiyoriy, `t.me/bot/app` havolasi uchun).
+
+Admin panel → "Foydalanuvchilar": jami, faol, yangi foydalanuvchilar va har birining testlari soni.
+
+**Ma'lumotlar tuzilishi:** `users` (Telegram ID, ism, username, premium muddati), `user_state` (progress, kalit bo'yicha "yangisi yutadi" birlashuvi), `attempts` (har bir yakunlangan test), `orders.user_id` (to'lov foydalanuvchiga bog'lanadi — to'lov ulanganda premium shu odamga yoziladi).
+
+**Yuklama:** 200 000 foydalanuvchi va 1 000 000 test natijasi bilan sinovda bitta server (bitta Node jarayoni + SQLite WAL): progress o'qish ~16 000, yozish ~12 000, kirish ~5 400, sahifa ~2 600 so'rov/s, xatosiz. Baza ~460 MB. Bu bir vaqtda o'n minglab faol foydalanuvchiga yetadi.
 
 ## Kompyuterda ishga tushirish
 
