@@ -212,19 +212,9 @@ const ICONS = {
   fire: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.4 1.2-3.9 2.3-5 .3 1.6 1 2.6 2 3 0-3.2-.8-5.8.7-9z" fill="currentColor"/></svg>'
 };
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-// Bosh sahifadagi bo'lim belgilari — haqiqiy yo'l belgisi shakllari
-const SG = {
-  info: g => `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="7" fill="var(--sign)"/><rect x="4.5" y="4.5" width="35" height="35" rx="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><g color="#fff">${g.replace('<svg ', '<svg x="10" y="10" width="24" height="24" ')}</g></svg>`,
-  warn: `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4 41 38H3z" fill="#fff" stroke="var(--sign-red)" stroke-width="4.5" stroke-linejoin="round"/><path d="M22 16v10" stroke="#1B1E33" stroke-width="3.4" stroke-linecap="round"/><circle cx="22" cy="31.5" r="2" fill="#1B1E33"/></svg>`,
-  diamond: `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="2.5" transform="rotate(45 22 22)" fill="#fff" stroke="#D5D8E4" stroke-width="1.2"/><rect x="12.5" y="12.5" width="19" height="19" rx="1.5" transform="rotate(45 22 22)" fill="var(--sign-yellow)"/></svg>`,
-  ring: `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff" stroke="var(--sign-red)" stroke-width="5.5"/></svg>`,
-  round: `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="var(--sign)"/><path d="m14 22.5 5.5 5.5L30.5 16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-};
-const TRIP_CAR = `<svg viewBox="0 0 66 38" aria-hidden="true"><rect x="2" y="4" width="60" height="30" rx="9" fill="#F3C31B"/><rect x="40" y="8" width="12" height="22" rx="3" fill="#2E3338" opacity=".78"/><rect x="11" y="8" width="10" height="22" rx="3" fill="#2E3338" opacity=".5"/><rect x="58" y="7" width="4" height="6" rx="1.5" fill="#FFF6C8"/><rect x="58" y="25" width="4" height="6" rx="1.5" fill="#FFF6C8"/></svg>`;
-
 async function home() {
   const m = await meta(), u = await me();
-  const pro = u.premium ? '' : '<span class="pro">premium</span>';
+  const pro = u.premium ? '' : '<span class="pro">PRO</span>';
   const ex = progress.exam(), tk = progress.tickets(), mist = progress.mistakes().length;
   const passed = Object.values(tk).filter(t => t.total - t.right <= m.exam.maxErrors).length;
   const tried = Object.keys(tk).length;
@@ -235,47 +225,40 @@ async function home() {
   const note = !answered ? "Birinchi biletni yeching — natijangiz shu yerda ko'rinadi."
     : ready >= 85 ? "Ajoyib! Imtihonga tayyorsiz — bir-ikki marta imtihon rejimida mashq qiling."
     : mist ? `${mist} ta xato savolni takrorlasangiz, natija tezroq oshadi.` : "Yaxshi ketyapsiz — biletlarni davom ettiring.";
-  const item = (href, sign, title, sub, cnt = '') => `<li><a href="${H}${href}"><span class="sg">${sign}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${cnt}</a></li>`;
-  const tip = !session.user && m.bot ? ` <a href="https://t.me/${esc(m.bot)}" target="_blank" rel="noopener">Telegram orqali kirsangiz, natijalar saqlanib qoladi.</a>` : '';
-  const tariff = u.open ? "Hozir barcha bo'limlar bepul ochiq" : u.premium ? new Date(u.premium_until).toLocaleDateString('ru-RU') + ' gacha faol' : "Biletlar, xatolar va viktorina 10 000 so'mdan";
+  const tile = (href, color, icon, title, sub, extra = '') => `<a class="tile ${color}" href="${H}${href}"><span class="ic ${color}">${icon}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${extra}</a>`;
   $app.innerHTML = `
-  <section class="trip" aria-labelledby="tripTitle">
-    <div class="trip-head">
-      <div>
-        ${session.user ? `<p class="trip-hi">Salom, ${esc(session.user.first_name)}</p>` : ''}
-        <h1 class="trip-title" id="tripTitle">Imtihongacha yo'l</h1>
+  <section class="dash fade">
+    <div class="ready">
+      <div class="ready-top">
+        <div><small>${session.user ? `Salom, ${esc(session.user.first_name)}! · ` : ''}Tayyorgarlik darajasi</small><b class="ready-pct">${ready}<sup>%</sup></b></div>
+        <div class="ready-side">
+          ${streak ? `<span class="streak">${ICONS.fire}${streak} kun ketma-ket</span>` : ''}
+          <div class="counts"><span class="ok" title="O'tilgan biletlar">✓ ${passed}</span><span class="bad" title="Takrorlash kerak bo'lgan savollar">✕ ${mist}</span><span class="mu" title="Javob berilgan savollar">${answered} javob</span></div>
+        </div>
       </div>
-      <div class="plate" aria-hidden="true"><span class="plate-n">${ready}<small>%</small></span><span class="plate-l">tayyorgarlik</span></div>
+      <div class="meter" role="progressbar" aria-label="Tayyorgarlik" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ready}"><i style="width:${ready}%"></i></div>
+      <p class="ready-note">${note}${!session.user && m.bot ? ` <a href="https://t.me/${esc(m.bot)}" target="_blank" rel="noopener">Natijalarni saqlash uchun Telegram orqali kiring →</a>` : ''}</p>
     </div>
-    <p class="trip-note">${note}${tip}</p>
-    <div class="route" role="progressbar" aria-label="Tayyorgarlik darajasi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ready}" style="--p:${ready}">
-      <div class="asphalt"><i class="lane"></i><i class="lane-done"></i><span class="finish"></span><span class="trip-car">${TRIP_CAR}</span></div>
-      <div class="posts" aria-hidden="true"><span style="--x:25%">25</span><span style="--x:50%">50</span><span style="--x:75%">75</span><span class="end">Imtihon</span></div>
-    </div>
-    <dl class="trip-stats">
-      <div class="ok"><dt>bilet o'tildi</dt><dd>${passed}</dd></div>
-      <div class="bad"><dt>xato takrorlanadi</dt><dd>${mist}</dd></div>
-      <div><dt>javob berildi</dt><dd>${answered}</dd></div>
-      ${streak ? `<div class="fire"><dt>kun ketma-ket</dt><dd>${streak}</dd></div>` : ''}
-    </dl>
+    <a class="promo" href="${H}/tarif">${ICONS.gift}<span><b>${u.open ? 'Hammasi bepul' : u.premium ? 'Premium faol' : 'Premium'}</b><br><small>${u.open ? 'vaqtincha barcha bo\'limlar ochiq' : u.premium ? new Date(u.premium_until).toLocaleDateString('ru-RU') + ' gacha' : "10 000 so'mdan"}</small></span></a>
   </section>
-  <section class="go" aria-label="Mashq turlari">
-    <a class="go-main" href="${H}/imtihon"><span class="go-ic">${ICONS.play}</span><b>Imtihon topshirish</b><small>${m.exam.size} ta savol, ${m.exam.minutes} daqiqa, ${m.exam.maxErrors} tagacha xato mumkin</small></a>
-    <a href="${H}/biletlar"><b>Biletlar</b><small>${m.tickets} ta bilet, ${passed} tasi o'tildi</small><span class="go-bar"><i style="width:${pct(passed, m.tickets)}%"></i></span></a>
-    <a href="${H}/marafon"><b>Marafon</b><small>${mDone ? `${mDone} / ${m.total} savol yechildi` : `Barcha ${m.total} ta savol ketma-ket`}</small>${mDone ? `<span class="go-bar"><i style="width:${pct(mDone, m.total)}%"></i></span>` : ''}</a>
+  <section class="bigcards">
+    <a class="bigcard" href="${H}/imtihon"><span class="bc-tx"><b>Imtihon</b><small>${m.exam.size} savol · ${m.exam.minutes} daqiqa · ${m.exam.maxErrors} xato</small></span><span class="bc-ic">${ICONS.play}</span></a>
+    <a class="bigcard b-mint" href="${H}/biletlar"><span class="bc-tx"><b>Biletlar</b><small>${passed} / ${m.tickets} o'tildi</small><span class="bc-bar"><i style="width:${pct(passed, m.tickets)}%"></i></span></span><span class="bc-ic">${ICONS.ticket}</span></a>
+    <a class="bigcard b-deep" href="${H}/marafon"><span class="bc-tx"><b>Marafon</b><small>${mDone ? `${mDone} / ${m.total} savol` : `Barcha ${m.total} savol ketma-ket`}</small>${mDone ? `<span class="bc-bar"><i style="width:${pct(mDone, m.total)}%"></i></span>` : ''}</span><span class="bc-ic">${ICONS.road}</span></a>
   </section>
-  <h2 class="index-h">Bo'limlar</h2>
-  <ul class="index">
-    ${item('/mavzular', SG.info(ICONS.list), 'Mavzular', "Qiyin mavzuni alohida mashq qiling")}
-    ${item('/xatolar', SG.warn, 'Xatolar' + pro, mist ? `${mist} ta savolni qayta yeching` : "Xato qilgan savollaringiz shu yerga tushadi", mist ? `<em class="cnt bad">${mist}</em>` : '')}
-    ${item('/viktorina', SG.diamond, 'Viktorina' + pro, "Har savolga 15 soniya, ball yig'ing", store.get('quizBest', 0) ? `<em class="cnt" title="Eng yaxshi natija">${store.get('quizBest', 0)}</em>` : '')}
-    ${item('/belgilar', SG.ring, "Yo'l belgilari", "Belgini shakli va rangidan taning")}
-    ${item('/qollanma', SG.info(ICONS.book), "Qo'llanma", "Qoidalar sodda tilda, boblar bo'yicha")}
-    ${item('/imtihon', SG.round, 'Imtihon natijalari', ex.tests ? `${ex.tests} ta urinish, ${ex.passed} tasi muvaffaqiyatli` : 'Hali imtihon topshirilmagan')}
-    ${item('/instruktorlar', SG.info(ICONS.user), 'Instruktorlar', "Narx, mashina va bo'sh vaqtlar")}
-    ${item('/tarif', SG.info(ICONS.gift), u.premium && !u.open ? 'Premium' : 'Tarif', tariff)}
-  </ul>
+  <h2 class="home-h2">Bo'limlar <small>${m.total} ta savol bazada</small></h2>
+  <div class="tiles">
+    ${tile('/mavzular', 'c-indigo', ICONS.list, "Mavzular", "Qiyin bo'limlarni alohida mashq qiling")}
+    ${tile('/xatolar', 'c-red', ICONS.heart, 'Xatolar' + pro, mist ? `${mist} ta savol takrorlashni kutmoqda` : "Hozircha xato yo'q", mist ? `<em class="badge">${mist}</em>` : '')}
+    ${tile('/viktorina', 'c-amber', ICONS.bolt, 'Viktorina' + pro, "15 soniyada javob bering, ball yig'ing", store.get('quizBest', 0) ? `<em class="badge">${store.get('quizBest', 0)}</em>` : '')}
+    ${tile('/qollanma', 'c-mint', ICONS.cap, "Qo'llanma", "Qoidalar sodda tilda, boblar bo'yicha")}
+    ${tile('/belgilar', 'c-red', ICONS.warn, "Yo'l belgilari", "Shakli va rangidan tanib oling")}
+    ${tile('/instruktorlar', 'c-deep', ICONS.user, 'Instruktorlar', "Narx, mashina va bo'sh vaqtlar")}
+    ${tile('/imtihon', 'c-mint', ICONS.clock, 'Imtihon natijalari', ex.tests ? `${ex.passed} / ${ex.tests} muvaffaqiyatli` : 'Hali topshirilmagan', ex.tests ? `<i class="bar"><i style="width:${pct(ex.passed, ex.tests)}%"></i></i>` : '')}
+    <button class="tile c-indigo" id="aiTile" type="button"><span class="ic c-indigo">${ICONS.chat}</span><span class="tx"><b>AI yordamchi</b><small>Tushunmagan qoidani so'rang</small></span></button>
+  </div>
 `;
+  document.getElementById('aiTile').onclick = () => aiToggle(true);
 }
 
 /* ================= Biletlar ================= */
@@ -285,8 +268,8 @@ async function tickets() {
   ${m.tickets ? `<div class="tickets">${Array.from({ length: m.tickets }, (_, i) => {
     const n = i + 1, r = tk[n]; const cls = r ? (r.total - r.right <= m.exam.maxErrors ? 'pass' : 'fail') : '';
     const locked = !u.premium && m.freeTickets && n > m.freeTickets;
-    if (locked) return `<a class="ticket locked" href="${H}/tarif" aria-label="${n}-bilet, premium"><small>🔒 premium</small><b>${n}</b></a>`;
-    return `<a class="ticket ${cls}" href="${H}/bilet/${n}" aria-label="${n}-bilet"><small>${r ? `${r.right} / ${r.total} to'g'ri` : 'yechilmagan'}</small><b>${n}</b></a>`;
+    if (locked) return `<a class="ticket locked" href="${H}/tarif" aria-label="${n}-bilet, premium"><b>${n}</b><small>🔒 premium</small></a>`;
+    return `<a class="ticket ${cls}" href="${H}/bilet/${n}"><b>${n}</b><small>${r ? r.right + '/' + r.total : 'yechilmagan'}</small></a>`;
   }).join('')}</div>` : `<div class="empty">Biletlar hali qo'shilmagan.</div>`}`;
 }
 async function ticket(n) {
@@ -399,7 +382,7 @@ function runTest(cfg) {
     </article>
     <div class="nav">
       <button class="btn secondary" id="prevBtn" ${S.i === 0 ? 'disabled' : ''}>Oldingi</button>
-      ${paged ? `<span class="muted" style="align-self:center;font-size:14px">To'g'ri: ${right()}, xato: ${wrong()}, javob berildi: ${done}</span>` : ''}
+      ${paged ? `<span class="muted" style="align-self:center;font-size:14px">To'g'ri: ${right()} · xato: ${wrong()} · javob berildi: ${done}</span>` : ''}
       ${done === total ? `<button class="btn" id="finBtn">Natijani ko'rish</button>` : `<button class="btn" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''}>Keyingi</button>`}
     </div>
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
