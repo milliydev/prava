@@ -541,3 +541,85 @@ dialog form{padding:24px;display:grid;gap:14px}
   .adm-side .logo span{font-size:17px}
   .adm-foot .row .btn{padding:8px 10px}
 }
+
+/* ==========================================================
+   Test ekrani — telefon va planshetda savol, rasm va variantlar
+   bitta ekranga sig'adi (sahifa aylantirilmaydi)
+   ========================================================== */
+@media (max-width:1180px){
+  body:has(.testwrap){--hdr:76px;--tab:0px}
+  body:has(.testwrap) footer,body:has(.testwrap) .seo-about,body:has(.testwrap) .ai-fab{display:none}
+  body:has(.testwrap) main.wrap{min-height:0;padding-bottom:0}
+  .testwrap{display:flex;flex-direction:column;height:calc(100dvh - var(--hdr) - var(--tab) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:860px}
+  .testwrap > *{flex:0 0 auto}
+  .testwrap .exam-top{margin-top:10px;padding:8px 10px 8px 14px}
+  .testwrap .progress{margin-top:8px}
+  .testwrap .numstrip{padding:8px 2px 4px}
+  .testwrap .numstrip button{min-width:36px;height:36px;border-radius:10px}
+  /* savol kartasi qolgan joyni egallaydi; rasm undagi bo'sh joyga qarab kichrayadi */
+  .testwrap .qcard{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;margin-top:6px;padding:12px;overflow:auto;overscroll-behavior:contain}
+  .testwrap .qimg{flex:1 1 0;min-height:84px;background:var(--soft)}
+  .testwrap .qimg > svg,.testwrap .qimg > svg[viewBox="0 0 300 300"],.testwrap .qimg > svg[viewBox="0 0 300 200"]{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0;aspect-ratio:auto}
+  .testwrap .qimg > svg:not([viewBox="0 0 300 300"]):not([viewBox="0 0 300 200"]){max-height:min(100%,200px)!important;padding:8px}
+  .testwrap .qimg img{width:100%;height:100%;max-height:none;object-fit:contain}
+  .testwrap .qbody{flex:0 0 auto}
+  .testwrap .qbody h2{font-size:17.5px;line-height:1.35;margin-bottom:10px}
+  .testwrap .answers{gap:7px}
+  .testwrap .ans{padding:9px 12px;font-size:15px;line-height:1.35;border-radius:14px;gap:10px;box-shadow:0 3px 0 var(--edge)}
+  .testwrap .ans.ok{box-shadow:0 3px 0 var(--ok)}.testwrap .ans.bad{box-shadow:0 3px 0 var(--bad)}
+  .testwrap .ans .k{flex-basis:32px;height:26px;font-size:12px}
+  .testwrap .verdict-line{margin-top:8px;font-size:14.5px}
+  .testwrap .sharh-btn{margin-top:8px;padding:7px 12px;font-size:13.5px}
+  .testwrap .explain{margin-top:8px;padding:10px 13px;font-size:14.5px}
+  .testwrap .nav{position:static;margin-top:8px;padding:0 0 10px;background:none}
+  .testwrap .nav .btn{min-height:46px}
+  .testwrap .keyhint{display:none}
+}
+/* telefon: pastki menyu joyi hisobga olinadi */
+@media (max-width:760px){
+  body:has(.testwrap){--hdr:62px;--tab:0px}
+  body:has(.testwrap) .tabbar{display:none}
+  .testwrap .qbody h2{font-size:16.5px}
+  .testwrap .ans{font-size:14.5px;padding:8px 11px}
+  .testwrap .exam-top .count{font-size:13.5px}
+  .testwrap .ghost{padding:5px 10px;font-size:13px}
+}
+/* telefon yoki planshet yotiq holatda: rasm chapda, savol va variantlar o'ngda */
+@media (max-width:1180px) and (orientation:landscape) and (min-width:600px){
+  .testwrap{max-width:none}
+  .testwrap .qcard.has-img{flex-direction:row;align-items:stretch}
+  .testwrap .qcard.has-img .qimg{flex:1 1 46%;min-height:0}
+  .testwrap .qcard.has-img .qbody{flex:1 1 54%;min-width:0;overflow:auto}
+}
+/* past ekranlarda (yotiq telefon) yanada ixcham */
+@media (max-height:720px) and (max-width:1180px){
+  body:has(.testwrap){--hdr:0px}
+  body:has(.testwrap) header.top{display:none}
+  .testwrap .qcard{padding:10px;gap:8px}
+  .testwrap .qimg{min-height:70px}
+  .testwrap .numstrip{display:none}
+  .testwrap .qbody h2{font-size:15.5px;margin-bottom:8px}
+  .testwrap .ans{font-size:14px;padding:7px 10px}
+  .testwrap .answers{gap:6px}
+  .testwrap .nav .btn{min-height:42px}
+}
+@media (max-height:500px) and (max-width:1180px){
+  .testwrap .exam-top{margin-top:6px;padding:4px 8px 4px 12px}
+  .testwrap .progress{display:none}
+  .testwrap .qbody h2{font-size:14.5px;margin-bottom:6px}
+  .testwrap .ans{font-size:13.5px;padding:5px 9px;border-radius:11px}
+  .testwrap .ans .k{height:22px;flex-basis:28px}
+  .testwrap .answers{gap:5px}
+  .testwrap .nav{margin-top:6px;padding-bottom:6px}
+  .testwrap .nav .btn{min-height:38px;padding:6px 14px}
+}
+
+/* Rasm yuklanayotganda */
+.qimg{position:relative}
+.qimg.loading img{opacity:0}
+.qimg.loading::after{content:"Rasm yuklanmoqda…";position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-weight:700;font-size:14px;background:var(--soft)}
+.qimg.loading::before{content:"";position:absolute;z-index:1;left:50%;top:50%;width:28px;height:28px;margin:-40px 0 0 -14px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.qimg.loading{min-height:150px}
+.qimg.failed img{display:none}
+.qimg.failed::after{content:"Rasm yuklanmadi. Internetni tekshirib, savolni qayta oching.";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:var(--bad);font-weight:700;font-size:14px}
+.qimg.failed{min-height:120px}

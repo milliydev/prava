@@ -325,6 +325,20 @@ function voiceToggle(src) {
   if (voice.getAttribute('src') !== src) voice.src = src;
   if (voice.paused) voice.play().catch(() => {}); else voice.pause();
 }
+// Yuklanayotgan rasm o'rnida "Rasm yuklanmoqda…" ko'rinadi; keyingi savol rasmi oldindan yuklab qo'yiladi
+function watchImage(box) {
+  const img = box && box.querySelector('img'); if (!img) return;
+  img.loading = 'eager';
+  if (img.complete && img.naturalWidth) return;
+  box.classList.add('loading');
+  img.addEventListener('load', () => box.classList.remove('loading'), { once: true });
+  img.addEventListener('error', () => { box.classList.remove('loading'); box.classList.add('failed'); }, { once: true });
+}
+const preloaded = new Set();
+function preloadImage(q) {
+  const src = q && q.image; if (!src || !/^(\/uploads\/|https:\/\/)/.test(src) || preloaded.has(src)) return;
+  preloaded.add(src); const im = new Image(); im.src = src;
+}
 function runTest(cfg) {
   const S = { ...cfg, i: 0, ans: {}, showExp: {}, left: cfg.seconds || 0, done: false, hash: curKey(), started: Date.now() };
   if (cfg.saved) {
@@ -386,6 +400,8 @@ function runTest(cfg) {
       ${done === total ? `<button class="btn" id="finBtn">Natijani ko'rish</button>` : `<button class="btn" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''}>Keyingi</button>`}
     </div>
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
+    watchImage($app.querySelector('.qimg'));
+    preloadImage(S.questions[S.i + 1]);
     $app.querySelectorAll('.ans').forEach(b => b.onclick = () => pick(+b.dataset.k));
     $app.querySelectorAll('.numstrip button[data-n]').forEach(b => b.onclick = () => { S.i = +b.dataset.n; render(); });
     document.getElementById('prevBtn').onclick = () => move(-1);
