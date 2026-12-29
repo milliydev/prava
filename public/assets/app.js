@@ -390,7 +390,7 @@ function runTest(cfg) {
     const visible = S.questions.map((x, n) => ({ x, n })).filter(({ n }) => !paged || Math.floor(n / BLOCK) === Math.floor(S.i / BLOCK));
     $app.innerHTML = `<div class="testwrap">
     <div class="exam-top">
-      <span class="et-left"><button class="ghost" id="exitBtn" aria-label="Testdan chiqish">← Chiqish</button><span class="count">${esc(S.title)}</span></span>
+      <span class="et-left"><button class="ghost" id="exitBtn" aria-label="Testdan chiqish">← <span class="lbl">Chiqish</span></button><span class="count">${esc(S.title)}</span></span>
       <span class="et-mid">${S.mode === 'exam' ? `<span class="timer" id="timer">${fmt(S.left)}</span>` : `<span class="qpos">Savol ${S.i + 1} / ${total}</span>`}</span>
       <span class="et-right">${S.mode === 'exam' ? `<span class="qpos">${S.i + 1} / ${total}</span>` : ''}${S.mode === 'exam' && done < total ? `<button class="ghost" id="endBtn">Yakunlash</button>` : ''}</span>
     </div>
