@@ -158,7 +158,7 @@ const progress = {
 };
 
 /* ================= Router ================= */
-const TITLES = { '': 'Prava test 2026 — YHQ biletlari onlayn', biletlar: 'Prava biletlari 2026', bilet: 'Prava bileti', imtihon: 'Prava imtihoni onlayn', mavzular: 'YHQ mavzulari bo\'yicha test', mavzu: 'YHQ testi', marafon: 'Marafon — barcha savollar', viktorina: 'YHQ viktorina', qollanma: 'YHQ qo\'llanma', bob: 'YHQ qo\'llanma', belgilar: 'Yo\'l belgilari', xatolar: 'Xatolar ustida ishlash', tarif: 'Tariflar', instruktorlar: 'Avtoinstruktor tanlash' };
+const TITLES = { '': 'Prava test 2026 — YHQ biletlari onlayn', biletlar: 'Prava biletlari 2026', bilet: 'Prava bileti', imtihon: 'Prava imtihoni onlayn', mavzular: 'YHQ mavzulari bo\'yicha test', mavzu: 'YHQ testi', marafon: 'Barcha testlar — barcha savollar', viktorina: 'YHQ viktorina', qollanma: 'YHQ qo\'llanma', bob: 'YHQ qo\'llanma', belgilar: 'Yo\'l belgilari', xatolar: 'Xatolar ustida ishlash', tarif: 'Tariflar', instruktorlar: 'Avtoinstruktor tanlash' };
 const routes = {
   '': home, 'biletlar': tickets, 'bilet': ticket, 'imtihon': examIntro, 'imtihon-boshlash': exam,
   'mavzular': topics, 'mavzu': topic, 'viktorina': quizIntro, 'viktorina-boshlash': quiz,
@@ -244,7 +244,7 @@ async function home() {
   <section class="bigcards">
     <a class="bigcard" href="${H}/imtihon"><span class="bc-tx"><b>Imtihon</b><small>${m.exam.size} savol · ${m.exam.minutes} daqiqa · ${m.exam.maxErrors} xato</small></span><span class="bc-ic">${ICONS.play}</span></a>
     <a class="bigcard b-mint" href="${H}/biletlar"><span class="bc-tx"><b>Biletlar</b><small>${passed} / ${m.tickets} o'tildi</small><span class="bc-bar"><i style="width:${pct(passed, m.tickets)}%"></i></span></span><span class="bc-ic">${ICONS.ticket}</span></a>
-    <a class="bigcard b-deep" href="${H}/marafon"><span class="bc-tx"><b>Marafon</b><small>${mDone ? `${mDone} / ${m.total} savol` : `Barcha ${m.total} savol ketma-ket`}</small>${mDone ? `<span class="bc-bar"><i style="width:${pct(mDone, m.total)}%"></i></span>` : ''}</span><span class="bc-ic">${ICONS.road}</span></a>
+    <a class="bigcard b-deep" href="${H}/marafon"><span class="bc-tx"><b>Barcha testlar</b><small>${mDone ? `${mDone} / ${m.total} savol` : `Barcha ${m.total} savol ketma-ket`}</small>${mDone ? `<span class="bc-bar"><i style="width:${pct(mDone, m.total)}%"></i></span>` : ''}</span><span class="bc-ic">${ICONS.road}</span></a>
   </section>
   <h2 class="home-h2">Bo'limlar <small>${m.total} ta savol bazada</small></h2>
   <div class="tiles">
@@ -481,7 +481,7 @@ function runTest(cfg) {
       <div class="verdict display">${verdict}</div>
       <div class="actions">
         ${S.mode === 'exam' ? `<a class="btn" href="${H}/imtihon">Yana topshirish</a>` : ''}
-        ${S.mode === 'marathon' ? `<a class="btn" href="${H}/marafon">Marafon sahifasi</a>` : ''}
+        ${S.mode === 'marathon' ? `<a class="btn" href="${H}/marafon">Barcha testlar sahifasi</a>` : ''}
         ${S.mode === 'ticket' && META && S.ticket < META.tickets ? `<a class="btn" href="${H}/bilet/${S.ticket + 1}">Keyingi bilet</a>` : ''}${S.mode === 'ticket' ? `<a class="btn secondary" href="${H}/biletlar">Barcha biletlar</a>` : ''}
         ${progress.mistakes().length ? `<a class="btn secondary" href="${H}/xatolar">Xatolar ustida ishlash</a>` : ''}
         <a class="btn secondary" href="${H}/">Bosh sahifa</a>
@@ -502,7 +502,7 @@ async function marathonIntro() {
   const m = await meta(), mm = store.get('marathon', null);
   const answered = mm ? Object.keys(mm.ans).length : 0;
   const right = mm ? Object.values(mm.res).filter(Boolean).length : 0;
-  $app.innerHTML = `<div class="page-head"><h1>Marafon</h1><p>Bazadagi barcha ${m.total} ta savolni bitta sessiyada, ketma-ket yeching. Har bir javob avtomatik saqlanadi: sahifani yopib, keyinroq xuddi shu joydan davom ettirishingiz mumkin. Yangi savollar qo'shilsa, ular marafon oxiriga qo'shiladi.</p></div>
+  $app.innerHTML = `<div class="page-head"><h1>Barcha testlar</h1><p>Bazadagi barcha ${m.total} ta savolni bitta sessiyada, ketma-ket yeching. Har bir javob avtomatik saqlanadi: sahifani yopib, keyinroq xuddi shu joydan davom ettirishingiz mumkin. Yangi savollar qo'shilsa, ular ro'yxat oxiriga qo'shiladi.</p></div>
   ${mm ? `<div class="stats" style="margin-top:0;margin-bottom:24px">
       <div><b>${answered}/${m.total}</b><span>javob berilgan</span></div>
       <div><b>${right}</b><span>to'g'ri</span></div>
@@ -511,7 +511,7 @@ async function marathonIntro() {
     <div class="cta" style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="${H}/marafon-yechish">${answered ? 'Davom ettirish' : 'Boshlash'}</a>
       <button class="btn secondary" id="restartSeq">Boshidan boshlash</button><button class="btn secondary" id="restartMix">Aralash tartibda boshlash</button></div>`
   : `<div class="cta" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="restartSeq">Tartib bo'yicha boshlash</button><button class="btn secondary" id="restartMix">Aralash tartibda boshlash</button></div>`}`;
-  const ok = () => !answered || confirm("Joriy marafon natijalari o'chiriladi. Davom etasizmi?");
+  const ok = () => !answered || confirm("Joriy natijalar o'chiriladi. Davom etasizmi?");
   document.getElementById('restartSeq').onclick = () => ok() && newMarathon(false);
   document.getElementById('restartMix').onclick = () => ok() && newMarathon(true);
 }
@@ -527,8 +527,8 @@ async function marathon() {
   mm.ids = ids;
   for (const k of Object.keys(mm.ans)) if (!byId.has(+k)) { delete mm.ans[k]; delete mm.res[k]; }
   store.set('marathon', mm);
-  if (!ids.length) { $app.innerHTML = `<div class="page-head"><h1>Marafon</h1></div><div class="empty">Bazada hali savollar yo'q.</div>`; return; }
-  runTest({ title: 'Marafon', questions: ids.map(id => byId.get(id)), mode: 'marathon', saved: mm.ans });
+  if (!ids.length) { $app.innerHTML = `<div class="page-head"><h1>Barcha testlar</h1></div><div class="empty">Bazada hali savollar yo'q.</div>`; return; }
+  runTest({ title: 'Barcha testlar', questions: ids.map(id => byId.get(id)), mode: 'marathon', saved: mm.ans });
 }
 
 /* ================= Viktorina ================= */
@@ -623,14 +623,14 @@ async function tarif() {
   const [p, u] = await Promise.all([api('/plans'), me()]);
   let sel = 'month';
   const draw = () => {
-    $app.innerHTML = `<div class="page-head"><h1>Tariflar</h1><p>Bepul tarif doimo ishlaydi. Premium barcha biletlar, marafon, viktorina va xatolar ustida ishlashni ochadi.</p></div>
+    $app.innerHTML = `<div class="page-head"><h1>Tariflar</h1><p>Bepul tarif doimo ishlaydi. Premium barcha biletlar, barcha testlar, viktorina va xatolar ustida ishlashni ochadi.</p></div>
     ${u.open ? `<div class="panel premium-on">✓ Vaqtincha barcha bo'limlar bepul ochiq</div>` : u.premium ? `<div class="panel premium-on">✓ Premium faol: ${new Date(u.premium_until).toLocaleDateString('ru-RU')} gacha</div>` : ''}
     <div class="plans">
       <div class="panel plan free"><h3>Bepul</h3><div class="price">0 so'm</div>
         <ul><li>1–${p.free.tickets}-biletlar</li><li>Kuniga ${p.free.examsPerDay} ta imtihon</li><li>Mavzular bo'yicha mashq</li><li>Qo'llanma va belgilar</li></ul>
         <span class="muted">${u.premium ? '' : 'Joriy tarif'}</span></div>
       ${Object.entries(p.plans).map(([k, v]) => `<button class="panel plan ${sel === k ? 'sel' : ''}" data-plan="${k}">${k === 'month' ? '<span class="best">Ommabop</span>' : ''}<h3>${v.title}</h3><div class="price">${somFmt(v.price)}</div>
-        <ul><li>Barcha ${META ? META.tickets : ''} biletlar</li><li>Cheksiz imtihon</li><li>Marafon va viktorina</li><li>Xatolar ustida ishlash</li></ul></button>`).join('')}
+        <ul><li>Barcha ${META ? META.tickets : ''} biletlar</li><li>Cheksiz imtihon</li><li>Barcha testlar va viktorina</li><li>Xatolar ustida ishlash</li></ul></button>`).join('')}
     </div>
     <h2 class="h2">To'lov usulini tanlang</h2>
     <div class="paybtns">${Object.entries(PAY).map(([k, n]) => `<button class="paybtn" data-pay="${k}" ${p.providers[k] ? '' : 'disabled'}><img src="/assets/pay/${k}.svg" alt="${n}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'payname',textContent:'${n}'}))">${p.providers[k] ? '' : '<small>tez orada</small>'}</button>`).join('')}</div>

@@ -60,7 +60,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
 
   const FAQ = [
     ["Prava imtihonida nechta savol bo'ladi?", "Nazariy imtihonda 20 ta savol beriladi, ularga 25 daqiqa vaqt ajratiladi va 2 tadan ortiq xato qilinmasligi kerak."],
-    ["Prava testini onlayn qanday mashq qilish mumkin?", "Oson Hayda saytida biletlar, imtihon rejimi, mavzular bo'yicha testlar, marafon va qo'llanma bor. Bepul tarifda dastlabki biletlar va kuniga bir necha imtihon ochiq."],
+    ["Prava testini onlayn qanday mashq qilish mumkin?", "Oson Hayda saytida biletlar, imtihon rejimi, mavzular bo'yicha testlar, barcha testlar va qo'llanma bor. Bepul tarifda dastlabki biletlar va kuniga bir necha imtihon ochiq."],
     ["Savollar 2026-yilgi qoidalarga mosmi?", "Savollar amaldagi Yo'l harakati qoidalari (VM 172-son qarori va keyingi o'zgarishlar) asosida tuzilgan va o'quv maqsadida mo'ljallangan."],
     ["Chorraha savollarini qanday o'rganish mumkin?", "Saytda yuzlab rasmli chorraha vaziyatlari bor: o'ng tomon qoidasi, asosiy yo'l, tramvay ustunligi, svetofor va tartibga soluvchi ishoralari."],
     ["Testlar telefonda ishlaydimi?", "Ha, sayt telefon, planshet va kompyuterda ishlaydi, ilova o'rnatish shart emas."]
@@ -145,7 +145,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
     h1: "Yo'l belgilari",
     body: `<ul>${Object.values(SIGNS).map(s => `<li>${esc(s.n)} — ${esc(s.g)}</li>`).join('')}</ul>`
   }));
-  const simple = { imtihon: ['Prava imtihoni onlayn — 20 savol, 25 daqiqa', "Haqiqiy imtihon sharoitida mashq: tasodifiy 20 ta savol, 25 daqiqa vaqt, 2 tagacha xato."], marafon: ['Marafon — barcha prava savollari', "Bazadagi barcha savollarni ketma-ket yeching, natija saqlanib boradi."], viktorina: ['YHQ viktorina', "Vaqtga qarshi tez javob berib, ball to'plang."], tarif: ['Tariflar', "Bepul tarif va premium imkoniyatlar: barcha biletlar, cheksiz imtihon, marafon."], xatolar: ['Xatolar ustida ishlash', "Xato javob bergan savollaringizni takrorlang."] };
+  const simple = { imtihon: ['Prava imtihoni onlayn — 20 savol, 25 daqiqa', "Haqiqiy imtihon sharoitida mashq: tasodifiy 20 ta savol, 25 daqiqa vaqt, 2 tagacha xato."], marafon: ['Barcha testlar — barcha prava savollari', "Bazadagi barcha savollarni ketma-ket yeching, natija saqlanib boradi."], viktorina: ['YHQ viktorina', "Vaqtga qarshi tez javob berib, ball to'plang."], tarif: ['Tariflar', "Bepul tarif va premium imkoniyatlar: barcha biletlar, cheksiz imtihon, barcha testlar."], xatolar: ['Xatolar ustida ishlash', "Xato javob bergan savollaringizni takrorlang."] };
   for (const [k, [t, d]] of Object.entries(simple)) app.get('/' + k, (req, res) => render(req, res, { title: `${t} | ${BRAND}`, desc: d, h1: t, body: `<p>${esc(d)}</p>`, noindex: k === 'xatolar' }));
   for (const k of ['imtihon-boshlash', 'marafon-yechish', 'viktorina-boshlash']) app.get('/' + k, (req, res) => render(req, res, { title: BRAND, desc: '', h1: BRAND, body: '', noindex: true }));
 

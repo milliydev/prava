@@ -782,3 +782,8 @@ html:has(.testwrap),body:has(.testwrap){overflow:hidden;overscroll-behavior:none
   .testwrap .ans .k{display:none}
   .testwrap .sharh-btn{margin-top:5px;padding:4px 9px;font-size:12px}
 }
+
+/* "Barcha testlar" nomi uzunroq: menyu sig'ishi uchun */
+@media (min-width:1081px) and (max-width:1180px){.mainnav a span{display:none}.mainnav a{padding:10px}}
+@media (min-width:1181px){.mainnav{margin-left:10px;gap:2px}.mainnav a{padding:10px 9px;gap:6px;font-size:14.5px}.mainnav a svg{width:18px;height:18px}}
+@media (max-width:760px){.tabbar a{white-space:nowrap;font-size:10.5px;letter-spacing:-.01em;min-width:0;flex:1 1 0}}
