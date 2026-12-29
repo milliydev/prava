@@ -41,7 +41,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
       // /api/meta so'rovini kutmaslik uchun ma'lumot sahifaning o'zida keladi
       .replace('<script src="/assets/signs.js', `<script>window.__META=${JSON.stringify(metaData()).replace(/</g, '\\u003c')}</script>\n<script src="/assets/signs.js`)
       .replace('<main class="wrap" id="app"><div class="loading">Yuklanmoqda…</div></main>',
-        `<main class="wrap" id="app"><div class="ssr page-head"><h1>${esc(h1 || title)}</h1>${body}</div></main>${noindex ? '' : SEO_BLOCK}`);
+        `<main class="wrap" id="app"><div class="ssr page-head"><h1>${esc(h1 || title)}</h1>${body}</div></main>`);
     res.status(status).set('Cache-Control', 'public, max-age=300').type('html').send(html);
   }
 

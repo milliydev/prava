@@ -255,10 +255,8 @@ async function home() {
     ${tile('/belgilar', 'c-amber', (window.SIGNS && SIGNS.main_road ? SIGNS.main_road.svg.replace('role="img"', 'aria-hidden="true" class="sign-ic"') : ICONS.warn), "Yo'l belgilari", "Shakli va rangidan tanib oling")}
     ${tile('/instruktorlar', 'c-deep', ICONS.user, 'Instruktorlar', "Narx, mashina va bo'sh vaqtlar")}
     ${tile('/imtihon', 'c-mint', ICONS.clock, 'Imtihon natijalari', ex.tests ? `${ex.passed} / ${ex.tests} muvaffaqiyatli` : 'Hali topshirilmagan', ex.tests ? `<i class="bar"><i style="width:${pct(ex.passed, ex.tests)}%"></i></i>` : '')}
-    <button class="tile c-indigo" id="aiTile" type="button"><span class="ic c-indigo">${ICONS.chat}</span><span class="tx"><b>AI yordamchi</b><small>Tushunmagan qoidani so'rang</small></span></button>
   </div>
 `;
-  document.getElementById('aiTile').onclick = () => aiToggle(true);
 }
 
 /* ================= Biletlar ================= */
@@ -408,7 +406,7 @@ function runTest(cfg) {
         }).join('')}</div>
         ${answered ? `<div class="verdict-line ${chosen === q.correct ? 'ok' : 'bad'}">${chosen === q.correct ? "✓ To'g'ri javob" : "✕ Noto'g'ri javob"}</div>` : ''}
         ${q.audio && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn voice" id="voiceBtn">${voice.getAttribute('src') === q.audio ? voiceLabel() : '🔊 Ovozli tushuntirish'}</button>` : ''}
-        ${S.mode !== 'exam' || answered ? `<button class="sharh-btn ai" id="aiBtn">🤖 AI tushuntirsin</button>` : ''}
+        ${AI_ON && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn ai" id="aiBtn">🤖 AI tushuntirsin</button>` : ''}
         ${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn" id="expBtn" aria-expanded="${!!S.showExp[S.i]}">${S.showExp[S.i] ? 'Sharhni yashirish' : "💡 Sharhni ko'rish"}</button>${S.showExp[S.i] ? `<div class="explain fade">${esc(q.explanation)}</div>` : ''}` : ''}
       </div>
     </article>
@@ -680,6 +678,8 @@ function signs(filter) {
 
 
 /* ================= AI yordamchi ================= */
+// Hozircha o'chirilgan: AI tugmasi, oynasi va savoldagi "AI tushuntirsin" ko'rinmaydi. Yoqish uchun true qiling.
+const AI_ON = false;
 const AIC = { open: false, busy: false, msgs: [] };
 let sampleNS;
 async function aiAsk(messages) {
@@ -736,7 +736,7 @@ function aiExplain(q, chosen) {
   const text = `Ushbu test savolini tushuntirib bering.\nSavol: ${q.question}\nVariantlar:\n${q.options.map((o, k) => `F${k + 1}. ${o}`).join('\n')}\nTo'g'ri javob: F${q.correct + 1}. ${q.options[q.correct]}${chosen !== undefined && chosen !== q.correct ? `\nMen F${chosen + 1} ni tanladim — nima uchun bu noto'g'ri?` : ''}${q.image && q.image.startsWith('scene:') ? '\n(Savolda chorraha rasmi bor; vaziyat matnda tasvirlangan.)' : ''}`;
   aiSend(text, `«${q.question.slice(0, 90)}${q.question.length > 90 ? '…' : ''}» savolini tushuntirib bering`);
 }
-aiMount();
+if (AI_ON) aiMount();
 
 // Telegram ichida: avval kirish va progressni olish (4 soniyadan ko'p kutilmaydi), keyin sahifa chiziladi
 Promise.race([bootUser(), new Promise(r => setTimeout(r, 4000))])
