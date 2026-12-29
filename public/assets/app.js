@@ -252,7 +252,7 @@ async function home() {
     ${tile('/xatolar', 'c-red', ICONS.heart, 'Xatolar' + pro, mist ? `${mist} ta savol takrorlashni kutmoqda` : "Hozircha xato yo'q", mist ? `<em class="badge">${mist}</em>` : '')}
     ${tile('/viktorina', 'c-amber', ICONS.bolt, 'Viktorina' + pro, "15 soniyada javob bering, ball yig'ing", store.get('quizBest', 0) ? `<em class="badge">${store.get('quizBest', 0)}</em>` : '')}
     ${tile('/qollanma', 'c-mint', ICONS.cap, "Qo'llanma", "Qoidalar sodda tilda, boblar bo'yicha")}
-    ${tile('/belgilar', 'c-red', ICONS.warn, "Yo'l belgilari", "Shakli va rangidan tanib oling")}
+    ${tile('/belgilar', 'c-amber', (window.SIGNS && SIGNS.main_road ? SIGNS.main_road.svg.replace('role="img"', 'aria-hidden="true" class="sign-ic"') : ICONS.warn), "Yo'l belgilari", "Shakli va rangidan tanib oling")}
     ${tile('/instruktorlar', 'c-deep', ICONS.user, 'Instruktorlar', "Narx, mashina va bo'sh vaqtlar")}
     ${tile('/imtihon', 'c-mint', ICONS.clock, 'Imtihon natijalari', ex.tests ? `${ex.passed} / ${ex.tests} muvaffaqiyatli` : 'Hali topshirilmagan', ex.tests ? `<i class="bar"><i style="width:${pct(ex.passed, ex.tests)}%"></i></i>` : '')}
     <button class="tile c-indigo" id="aiTile" type="button"><span class="ic c-indigo">${ICONS.chat}</span><span class="tx"><b>AI yordamchi</b><small>Tushunmagan qoidani so'rang</small></span></button>

@@ -722,3 +722,7 @@ dialog.zoom .zoom-x:hover{background:rgba(255,255,255,.28)}
   @keyframes qNext{from{opacity:.2;transform:translateX(42px)}to{opacity:1;transform:none}}
   @keyframes qPrev{from{opacity:.2;transform:translateX(-42px)}to{opacity:1;transform:none}}
 }
+
+/* "Yo'l belgilari" bo'limida 2.1 "Asosiy yo'l" belgisi */
+.ic svg.sign-ic{width:42px;height:42px}
+@media (max-width:560px){.ic svg.sign-ic{width:36px;height:36px}}
