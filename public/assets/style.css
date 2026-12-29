@@ -697,3 +697,19 @@ dialog form{padding:24px;display:grid;gap:14px}
   .testwrap .ans{font-size:13.5px;padding:5px 9px}
   .testwrap .nav{padding-top:4px}
 }
+
+/* Savol rasmini kattalashtirish */
+.testwrap .qimg{cursor:zoom-in}
+.testwrap .qimg::after{content:"";position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:10px;background:rgba(10,12,40,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2M11 8.5v5M8.5 11h5'/%3E%3C/svg%3E") center/20px no-repeat;pointer-events:none}
+.testwrap .qimg.loading::after,.testwrap .qimg.failed::after{width:auto;height:auto;right:0;bottom:0;border-radius:0}
+.testwrap .qimg.loading::after{background:var(--soft)}
+.testwrap .qimg.failed::after{background:none}
+.testwrap .qimg:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+dialog.zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:rgba(8,10,30,.92);box-shadow:none;cursor:zoom-out;overflow:hidden}
+dialog.zoom::backdrop{background:transparent}
+dialog.zoom .zoom-box{width:100%;height:100%;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+dialog.zoom .zoom-box > svg,dialog.zoom .zoom-box > img{width:auto!important;height:auto!important;max-width:min(96vw,1400px)!important;max-height:92dvh!important;margin:0!important;padding:0!important;border-radius:14px;background:#fff;aspect-ratio:auto}
+dialog.zoom .zoom-box > svg{width:min(94vw,92dvh)!important;height:min(94vw,92dvh)!important}
+dialog.zoom .zoom-box > svg[viewBox="0 0 300 200"]{width:min(94vw,138dvh)!important;height:auto!important}
+dialog.zoom .zoom-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px;font-weight:800;cursor:pointer}
+dialog.zoom .zoom-x:hover{background:rgba(255,255,255,.28)}

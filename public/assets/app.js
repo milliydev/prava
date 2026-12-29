@@ -357,7 +357,7 @@ function runTest(cfg) {
     }, 1000);
   }
   const onKey = e => {
-    if (S.done || e.target.matches('input,textarea')) return;
+    if (S.done || e.target.matches('input,textarea') || document.querySelector('dialog.zoom[open]')) return;
     const fk = /^F([1-6])$/.exec(e.key);
     const n = fk ? +fk[1] : parseInt(e.key, 10);
     if (n >= 1 && n <= 6) { e.preventDefault(); pick(n - 1); }
@@ -384,7 +384,7 @@ function runTest(cfg) {
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${done / total * 100}%"></i></div>
     <div class="numstrip grid2">${paged ? `<button id="blkPrev" ${S.i < BLOCK ? 'disabled' : ''} aria-label="Oldingi 50">‹</button>` : ''}${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}${paged ? `<button id="blkNext" ${Math.floor(S.i / BLOCK) >= Math.floor((total - 1) / BLOCK) ? 'disabled' : ''} aria-label="Keyingi 50">›</button><button id="nextOpen" style="padding:0 10px">Javobsiz savolga</button>` : ''}</div>
     <article class="qcard ${q.image ? 'has-img' : ''}">
-      ${q.image ? `<div class="qimg">${renderImage(q.image)}</div>` : ''}
+      ${q.image ? `<div class="qimg" role="button" tabindex="0" title="Kattalashtirish uchun bosing" aria-label="Rasmni kattalashtirish">${renderImage(q.image)}</div>` : ''}
       <div class="qbody">
         <h2>${esc(q.question)}</h2>
         <div class="answers">${q.options.map((o, k) => {
@@ -534,7 +534,7 @@ async function quiz() {
     const q = Q[i]; locked = false;
     $app.innerHTML = `<div class="testwrap"><div class="quiz-top"><span>${i + 1} / ${Q.length}</span><span class="quiz-score">${score}</span></div>
       <div class="fuse" id="fuse"><i></i></div>
-      <article class="qcard ${q.image ? 'has-img' : ''}">${q.image ? `<div class="qimg">${renderImage(q.image)}</div>` : ''}<div class="qbody"><h2>${esc(q.question)}</h2>
+      <article class="qcard ${q.image ? 'has-img' : ''}">${q.image ? `<div class="qimg" role="button" tabindex="0" title="Kattalashtirish uchun bosing" aria-label="Rasmni kattalashtirish">${renderImage(q.image)}</div>` : ''}<div class="qbody"><h2>${esc(q.question)}</h2>
       <div class="answers">${q.options.map((o, k) => `<button class="ans" data-k="${k}"><span class="k">F${k + 1}</span><span>${esc(o)}</span></button>`).join('')}</div>
       <div id="qfb"></div></div></article></div>`;
     $app.querySelectorAll('.ans').forEach(b => b.onclick = () => answer(+b.dataset.k));
@@ -727,3 +727,27 @@ aiMount();
 Promise.race([bootUser(), new Promise(r => setTimeout(r, 4000))])
   .then(() => { ME = null; me(); return router(); })
   .finally(() => document.documentElement.classList.remove('booting'));
+
+/* ---- Savol rasmini bosganda butun ekranga kattalashtirish ---- */
+(function () {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'zoom';
+  dlg.setAttribute('aria-label', 'Rasm kattalashtirilgan');
+  dlg.innerHTML = '<div class="zoom-box"></div><button type="button" class="zoom-x" aria-label="Yopish">✕</button>';
+  document.body.appendChild(dlg);
+  const box = dlg.querySelector('.zoom-box');
+  const close = () => { dlg.close(); box.innerHTML = ''; };
+  dlg.addEventListener('click', close);           // rasm, fon yoki ✕ bosilsa yopiladi
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  document.addEventListener('click', e => {
+    const q = e.target.closest('.testwrap .qimg');
+    if (!q || q.classList.contains('loading') || q.classList.contains('failed')) return;
+    const src = q.querySelector('svg, img'); if (!src) return;
+    box.innerHTML = ''; box.appendChild(src.cloneNode(true));
+    dlg.showModal();
+  });
+  document.addEventListener('keydown', e => {
+    const q = e.target.closest && e.target.closest('.testwrap .qimg');
+    if (q && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); q.click(); }
+  });
+})();
