@@ -713,3 +713,12 @@ dialog.zoom .zoom-box > svg{width:min(94vw,92dvh)!important;height:min(94vw,92dv
 dialog.zoom .zoom-box > svg[viewBox="0 0 300 200"]{width:min(94vw,138dvh)!important;height:auto!important}
 dialog.zoom .zoom-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px;font-weight:800;cursor:pointer}
 dialog.zoom .zoom-x:hover{background:rgba(255,255,255,.28)}
+
+/* Savollar orasida o'tganda silliq siljish */
+.testwrap .qcard{touch-action:pan-y}
+@media (prefers-reduced-motion:no-preference){
+  .testwrap .qcard.slide-next{animation:qNext .22s cubic-bezier(.2,.7,.3,1)}
+  .testwrap .qcard.slide-prev{animation:qPrev .22s cubic-bezier(.2,.7,.3,1)}
+  @keyframes qNext{from{opacity:.2;transform:translateX(42px)}to{opacity:1;transform:none}}
+  @keyframes qPrev{from{opacity:.2;transform:translateX(-42px)}to{opacity:1;transform:none}}
+}

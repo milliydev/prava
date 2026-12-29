@@ -364,8 +364,23 @@ function runTest(cfg) {
     else if (e.key === 'ArrowRight' || e.key === 'Enter') move(1);
     else if (e.key === 'ArrowLeft') move(-1);
   };
+  // Barmoq bilan chapga surilsa — keyingi savol, o'ngga — oldingi savol
+  let sw = null;
+  const onTouchStart = e => {
+    if (S.done || e.touches.length !== 1 || !e.target.closest('.testwrap') || e.target.closest('.numstrip, .ai-panel, dialog')) { sw = null; return; }
+    const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now() };
+  };
+  const onTouchEnd = e => {
+    if (!sw) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 800) return;
+    if (document.querySelector('dialog.zoom[open]')) return;
+    move(dx < 0 ? 1 : -1);
+  };
+  document.addEventListener('touchstart', onTouchStart, { passive: true });
+  document.addEventListener('touchend', onTouchEnd, { passive: true });
   document.addEventListener('keydown', onKey);
-  cleanup = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); voice.pause(); };
+  cleanup = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('touchstart', onTouchStart); document.removeEventListener('touchend', onTouchEnd); voice.pause(); };
 
   const wrong = () => Object.entries(S.ans).filter(([i, a]) => a !== S.questions[i].correct).length;
   const right = () => Object.entries(S.ans).filter(([i, a]) => a === S.questions[i].correct).length;
@@ -383,7 +398,7 @@ function runTest(cfg) {
     </div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${done / total * 100}%"></i></div>
     <div class="numstrip grid2">${paged ? `<button id="blkPrev" ${S.i < BLOCK ? 'disabled' : ''} aria-label="Oldingi 50">‹</button>` : ''}${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}${paged ? `<button id="blkNext" ${Math.floor(S.i / BLOCK) >= Math.floor((total - 1) / BLOCK) ? 'disabled' : ''} aria-label="Keyingi 50">›</button><button id="nextOpen" style="padding:0 10px">Javobsiz savolga</button>` : ''}</div>
-    <article class="qcard ${q.image ? 'has-img' : ''}">
+    <article class="qcard ${q.image ? 'has-img' : ''}${S.dir ? (S.dir > 0 ? ' slide-next' : ' slide-prev') : ''}">
       ${q.image ? `<div class="qimg" role="button" tabindex="0" title="Kattalashtirish uchun bosing" aria-label="Rasmni kattalashtirish">${renderImage(q.image)}</div>` : ''}
       <div class="qbody">
         <h2>${esc(q.question)}</h2>
@@ -441,7 +456,7 @@ function runTest(cfg) {
   }
   function move(d) {
     const n = S.i + d; if (n < 0 || n >= S.questions.length) return;
-    S.i = n; render(); window.scrollTo(0, 0);
+    S.i = n; S.dir = d; render(); S.dir = 0; window.scrollTo(0, 0);
   }
   function finish() {
     if (curKey() !== S.hash) return;
