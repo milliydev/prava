@@ -376,8 +376,11 @@ function runTest(cfg) {
     const done = Object.keys(S.ans).length, total = S.questions.length;
     const visible = S.questions.map((x, n) => ({ x, n })).filter(({ n }) => !paged || Math.floor(n / BLOCK) === Math.floor(S.i / BLOCK));
     $app.innerHTML = `<div class="testwrap">
-    <div class="exam-top"><span class="count">${esc(S.title)} — savol ${S.i + 1} / ${total}</span>
-      <span class="right">${S.mode === 'exam' ? `<span class="timer" id="timer">${fmt(S.left)}</span>` : ''}${S.mode === 'exam' && done < total ? `<button class="ghost" id="endBtn">Yakunlash</button>` : ''}<button class="ghost" id="exitBtn">Chiqish</button></span></div>
+    <div class="exam-top">
+      <span class="et-left"><button class="ghost" id="exitBtn" aria-label="Testdan chiqish">← Chiqish</button><span class="count">${esc(S.title)}</span></span>
+      <span class="et-mid">${S.mode === 'exam' ? `<span class="timer" id="timer">${fmt(S.left)}</span>` : `<span class="qpos">Savol ${S.i + 1} / ${total}</span>`}</span>
+      <span class="et-right">${S.mode === 'exam' ? `<span class="qpos">${S.i + 1} / ${total}</span>` : ''}${S.mode === 'exam' && done < total ? `<button class="ghost" id="endBtn">Yakunlash</button>` : ''}</span>
+    </div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${done / total * 100}%"></i></div>
     <div class="numstrip grid2">${paged ? `<button id="blkPrev" ${S.i < BLOCK ? 'disabled' : ''} aria-label="Oldingi 50">‹</button>` : ''}${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}${paged ? `<button id="blkNext" ${Math.floor(S.i / BLOCK) >= Math.floor((total - 1) / BLOCK) ? 'disabled' : ''} aria-label="Keyingi 50">›</button><button id="nextOpen" style="padding:0 10px">Javobsiz savolga</button>` : ''}</div>
     <article class="qcard ${q.image ? 'has-img' : ''}">
