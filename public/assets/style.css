@@ -902,3 +902,15 @@ html:has(.testwrap),body:has(.testwrap){overflow:hidden;overscroll-behavior:none
 .testwrap .nav-stat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-weight:700}
 .testwrap .nav-stat .ghost{padding:8px 12px;font-size:14px}
 @media (max-width:760px){.testwrap .nav-stat .muted{display:none}.testwrap .nav-stat .ghost{padding:8px 10px;font-size:13px}}
+/* Ovozli tushuntirish: vaqt va progress */
+.testwrap .nav-r{min-width:0}
+.testwrap .vbar{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;width:clamp(96px,22vw,200px)}
+.testwrap .vbar[hidden]{display:none}
+.testwrap .vbar .vt{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.testwrap .vbar.wait .vt{color:var(--muted)}
+.testwrap .vtrack{position:relative;display:block;width:100%;height:6px;border-radius:6px;background:var(--line);overflow:hidden;cursor:pointer;touch-action:manipulation}
+.testwrap .vtrack::before{content:"";position:absolute;inset:-10px 0}
+.testwrap .vtrack i{position:absolute;inset:0;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear;will-change:transform}
+.testwrap .vbar.wait .vtrack i{background:linear-gradient(90deg,transparent,var(--accent),transparent);transform:none!important;animation:vWait 1s linear infinite}
+@keyframes vWait{from{translate:-100% 0}to{translate:100% 0}}
+@media (max-width:760px){.testwrap .nav:has(.vbar:not([hidden])) .nav-stat{display:none}.testwrap .vbar{width:clamp(80px,30vw,150px)}}

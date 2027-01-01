@@ -318,6 +318,22 @@ const FLAG = `<svg class="flag" viewBox="0 0 22 22" aria-hidden="true"><rect wid
 // Ovozli tushuntirish: sahifa qayta chizilganda ham ijro to'xtamasin, shuning uchun DOM dan tashqarida
 const voice = new Audio(); voice.preload = 'none';
 const voiceLabel = () => voice.paused ? '🔊 Ovozli tushuntirish' : '⏸ Ovozni to\'xtatish';
+const mmss = t => (t = Math.max(0, Math.floor(t || 0)), `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+// ovoz vaqti: "0:12 / 0:45" va progress chizig'i (sahifa qayta chizilmaydi)
+function voiceUI() {
+  const bar = document.getElementById('vBar'); if (!bar) return;
+  const mine = voice.getAttribute('src') === bar.dataset.src;
+  const active = mine && !voice.ended && (!voice.paused || voice.currentTime > 0 || bar.classList.contains('wait'));
+  bar.hidden = !active;
+  if (!active) return;
+  const dur = isFinite(voice.duration) && voice.duration > 0 ? voice.duration : 0;
+  const waiting = bar.classList.contains('wait') && voice.readyState < 3;
+  bar.querySelector('.vt').textContent = waiting && !voice.currentTime ? 'Yuklanmoqda…' : `${mmss(voice.currentTime)} / ${dur ? mmss(dur) : '…'}`;
+  bar.querySelector('i').style.transform = `scaleX(${dur ? Math.min(1, voice.currentTime / dur) : 0})`;
+}
+['timeupdate', 'loadedmetadata', 'durationchange', 'seeked'].forEach(ev => voice.addEventListener(ev, voiceUI));
+voice.addEventListener('waiting', () => { const bar = document.getElementById('vBar'); if (bar) { bar.classList.add('wait'); voiceUI(); } });
+['playing', 'pause', 'ended', 'error'].forEach(ev => voice.addEventListener(ev, () => { const bar = document.getElementById('vBar'); if (bar) bar.classList.remove('wait'); voiceUI(); }));
 ['play', 'pause', 'ended'].forEach(ev => voice.addEventListener(ev, () => { const b = document.getElementById('voiceBtn'); if (!b) return; if (b.classList.contains('ib')) { const on = !voice.paused && !voice.ended; b.innerHTML = on ? TI.pause : TI.play; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Ovozli tushuntirishni to\'xtatish' : 'Ovozli tushuntirish'); } else b.textContent = voiceLabel(); }));
 const TI = {
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -330,8 +346,10 @@ const TI = {
   again: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'
 };
 function voiceToggle(src) {
-  if (voice.getAttribute('src') !== src) voice.src = src;
-  if (voice.paused) voice.play().catch(() => {}); else voice.pause();
+  if (voice.getAttribute('src') !== src) { voice.preload = 'auto'; voice.src = src; }
+  const bar = document.getElementById('vBar');
+  if (voice.paused) { if (bar && voice.readyState < 3) bar.classList.add('wait'); voice.play().catch(() => { if (bar) bar.classList.remove('wait'); voiceUI(); }); } else voice.pause();
+  voiceUI();
 }
 // Yuklanayotgan rasm o'rnida "Rasm yuklanmoqda…" ko'rinadi; keyingi savol rasmi oldindan yuklab qo'yiladi
 function watchImage(box) {
@@ -448,7 +466,7 @@ function runTest(cfg) {
     <div class="nav">
       <span class="nav-l"><button class="ib" id="prevBtn" ${S.i === 0 ? 'disabled' : ''} aria-label="Oldingi savol" title="Oldingi savol">${TI.back}</button><button class="ib" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''} aria-label="Keyingi savol" title="Keyingi savol">${TI.next}</button></span>
       ${paged ? `<span class="nav-stat"><span class="muted">✓ ${right()} · ✕ ${wrong()} · ${done} / ${total}</span><button class="ghost" id="nextOpen">Javobsiz savolga</button></span>` : ''}
-      <span class="nav-r">${q.audio && (S.mode !== 'exam' || answered) ? (() => { const on = voice.getAttribute('src') === q.audio && !voice.paused && !voice.ended; return `<button class="ib${on ? ' on' : ''}" id="voiceBtn" aria-label="${on ? "Ovozli tushuntirishni to'xtatish" : 'Ovozli tushuntirish'}" title="Ovozli tushuntirish">${on ? TI.pause : TI.play}</button>`; })() : ''}${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="ib${S.showExp[S.i] ? ' on' : ''}" id="expBtn" aria-pressed="${!!S.showExp[S.i]}" aria-label="Sharh" title="Sharhni ko'rish">${TI.cap}</button>` : ''}</span>
+      <span class="nav-r">${q.audio && (S.mode !== 'exam' || answered) ? (() => { const on = voice.getAttribute('src') === q.audio && !voice.paused && !voice.ended; return `<span class="vbar" id="vBar" data-src="${esc(q.audio)}" hidden><span class="vt"></span><span class="vtrack" id="vTrack" role="slider" aria-label="Ovoz o'rni" tabindex="0"><i></i></span></span><button class="ib${on ? ' on' : ''}" id="voiceBtn" aria-label="${on ? "Ovozli tushuntirishni to'xtatish" : 'Ovozli tushuntirish'}" title="Ovozli tushuntirish">${on ? TI.pause : TI.play}</button>`; })() : ''}${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="ib${S.showExp[S.i] ? ' on' : ''}" id="expBtn" aria-pressed="${!!S.showExp[S.i]}" aria-label="Sharh" title="Sharhni ko'rish">${TI.cap}</button>` : ''}</span>
     </div>
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
     watchImage($app.querySelector('.qimg'));
@@ -465,6 +483,8 @@ function runTest(cfg) {
     document.getElementById('prevBtn').onclick = () => move(-1);
     const nb = document.getElementById('nextBtn'); if (nb) nb.onclick = () => move(1);
     const vb = document.getElementById('voiceBtn'); if (vb) vb.onclick = () => voiceToggle(q.audio);
+    const vt = document.getElementById('vTrack');
+    if (vt) { vt.onclick = e => { const d = voice.duration, r = vt.getBoundingClientRect(); if (isFinite(d) && d > 0) voice.currentTime = Math.min(d, Math.max(0, (e.clientX - r.left) / r.width * d)); }; voiceUI(); }
     const ab = document.getElementById('aiBtn'); if (ab) ab.onclick = () => aiExplain(q, chosen);
     const xb = document.getElementById('expBtn'); if (xb) xb.onclick = () => { S.showExp[S.i] = !S.showExp[S.i]; render(); };
     if (paged) {
@@ -572,10 +592,16 @@ async function marathonIntro() {
   document.getElementById('restartSeq').onclick = () => ok() && newMarathon(false);
   document.getElementById('restartMix').onclick = () => ok() && newMarathon(true);
 }
+// barcha savollar bir marta yuklanadi (10 daqiqa xotirada turadi)
+let ALLQ = null, ALLQ_T = 0, ALLQ_P = null;
+const allQs = async () => {
+  if (ALLQ && Date.now() - ALLQ_T < 600000) return ALLQ;
+  return ALLQ_P || (ALLQ_P = api('/all').then(d => { ALLQ = d; ALLQ_T = Date.now(); return d; }).finally(() => { ALLQ_P = null; }));
+};
 async function marathon() {
   let mm = store.get('marathon', null);
   if (!mm) { mm = { mix: false, ids: [], ans: {}, res: {}, started: Date.now() }; }
-  const d = await api('/all');
+  const d = await allQs();
   const byId = new Map(d.questions.map(q => [q.id, q]));
   let ids = mm.ids.filter(id => byId.has(id));
   const known = new Set(ids);
