@@ -896,3 +896,9 @@ html:has(.testwrap),body:has(.testwrap){overflow:hidden;overscroll-behavior:none
 .testwrap .numstrip button.g{background:var(--ok);border-color:var(--ok);color:#fff}
 .testwrap .numstrip button.r{background:var(--bad);border-color:var(--bad);color:#fff}
 .testwrap .numstrip button.cur.g,.testwrap .numstrip button.cur.r{border-color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* Raqamlar barcha qurilmada bitta qator */
+.testwrap .numstrip{flex-wrap:nowrap!important;overflow-x:auto!important;overscroll-behavior-x:contain;scroll-snap-type:none}
+@media (min-width:1181px){.testwrap .numstrip{scrollbar-width:thin;padding-bottom:10px}.testwrap .numstrip::-webkit-scrollbar{display:block;height:6px}.testwrap .numstrip::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}}
+.testwrap .nav-stat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-weight:700}
+.testwrap .nav-stat .ghost{padding:8px 12px;font-size:14px}
+@media (max-width:760px){.testwrap .nav-stat .muted{display:none}.testwrap .nav-stat .ghost{padding:8px 10px;font-size:13px}}

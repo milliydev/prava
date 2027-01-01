@@ -423,7 +423,7 @@ function runTest(cfg) {
     if (voice.getAttribute('src') && voice.getAttribute('src') !== q.audio) voice.pause();
     const done = Object.keys(S.ans).length, total = S.questions.length;
     const oldStrip = $app.querySelector('.testwrap .numstrip'), stripX = oldStrip ? oldStrip.scrollLeft : 0;
-    const visible = S.questions.map((x, n) => ({ x, n })).filter(({ n }) => !paged || Math.floor(n / BLOCK) === Math.floor(S.i / BLOCK));
+    const visible = S.questions.map((x, n) => ({ x, n }));
     $app.innerHTML = `<div class="testwrap">
     <div class="exam-top">
       <span class="et-left"><button class="ghost ib" id="exitBtn" aria-label="Testdan chiqish" title="Chiqish">${TI.back}</button><span class="count">${esc(S.title)}</span></span>
@@ -431,7 +431,7 @@ function runTest(cfg) {
       <span class="et-right">${S.mode === 'exam' ? `<span class="qpos">${S.i + 1} / ${total}</span>` : ''}${S.done ? `<button class="ghost ib res" id="resBtn" aria-label="Natijalar" title="Natijalar">${TI.chart}</button>` : `<button class="ghost ib${done === total ? ' ready' : ''}" id="endBtn" aria-label="Yakunlash" title="Yakunlash">${TI.flag}</button>`}</span>
     </div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${done / total * 100}%"></i></div>
-    <div class="numstrip grid2">${paged ? `<button id="blkPrev" ${S.i < BLOCK ? 'disabled' : ''} aria-label="Oldingi 50">‹</button>` : ''}${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}${paged ? `<button id="blkNext" ${Math.floor(S.i / BLOCK) >= Math.floor((total - 1) / BLOCK) ? 'disabled' : ''} aria-label="Keyingi 50">›</button><button id="nextOpen" style="padding:0 10px">Javobsiz savolga</button>` : ''}</div>
+    <div class="numstrip grid2">${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}</div>
     <article class="qcard ${q.image ? 'has-img' : ''}${S.dir ? (S.dir > 0 ? ' slide-next' : ' slide-prev') : ''}">
       <h2 class="qtitle">${esc(q.question)}</h2>
       ${q.image ? `<div class="qimg" role="button" tabindex="0" title="Kattalashtirish uchun bosing" aria-label="Rasmni kattalashtirish">${renderImage(q.image)}</div>` : ''}
@@ -447,17 +447,18 @@ function runTest(cfg) {
     </article>
     <div class="nav">
       <span class="nav-l"><button class="ib" id="prevBtn" ${S.i === 0 ? 'disabled' : ''} aria-label="Oldingi savol" title="Oldingi savol">${TI.back}</button><button class="ib" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''} aria-label="Keyingi savol" title="Keyingi savol">${TI.next}</button></span>
-      ${paged ? `<span class="muted nav-stat">To'g'ri: ${right()} · xato: ${wrong()} · javob berildi: ${done}</span>` : ''}
+      ${paged ? `<span class="nav-stat"><span class="muted">✓ ${right()} · ✕ ${wrong()} · ${done} / ${total}</span><button class="ghost" id="nextOpen">Javobsiz savolga</button></span>` : ''}
       <span class="nav-r">${q.audio && (S.mode !== 'exam' || answered) ? (() => { const on = voice.getAttribute('src') === q.audio && !voice.paused && !voice.ended; return `<button class="ib${on ? ' on' : ''}" id="voiceBtn" aria-label="${on ? "Ovozli tushuntirishni to'xtatish" : 'Ovozli tushuntirish'}" title="Ovozli tushuntirish">${on ? TI.pause : TI.play}</button>`; })() : ''}${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="ib${S.showExp[S.i] ? ' on' : ''}" id="expBtn" aria-pressed="${!!S.showExp[S.i]}" aria-label="Sharh" title="Sharhni ko'rish">${TI.cap}</button>` : ''}</span>
     </div>
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
     watchImage($app.querySelector('.qimg'));
     preloadImage(S.questions[S.i + 1]);
     const strip = $app.querySelector('.numstrip'), curB = strip && strip.querySelector('button.cur');
+    if (strip) strip.onwheel = e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strip.scrollWidth > strip.clientWidth) { e.preventDefault(); strip.scrollLeft += e.deltaY; } };
     if (strip && curB) {
       strip.scrollLeft = stripX;
       const to = curB.offsetLeft - strip.offsetLeft - (strip.clientWidth - curB.offsetWidth) / 2;
-      if (Math.abs(strip.scrollLeft - to) > 2) strip.scrollTo({ left: Math.max(0, to), behavior: oldStrip ? 'smooth' : 'auto' });
+      if (Math.abs(strip.scrollLeft - to) > 2) strip.scrollTo({ left: Math.max(0, to), behavior: oldStrip && Math.abs(strip.scrollLeft - to) < 1500 ? 'smooth' : 'auto' });
     }
     $app.querySelectorAll('.ans').forEach(b => b.onclick = () => pick(+b.dataset.k));
     $app.querySelectorAll('.numstrip button[data-n]').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (n === S.i) return; S.dir = n > S.i ? 1 : -1; S.i = n; render(); S.dir = 0; });
@@ -467,12 +468,10 @@ function runTest(cfg) {
     const ab = document.getElementById('aiBtn'); if (ab) ab.onclick = () => aiExplain(q, chosen);
     const xb = document.getElementById('expBtn'); if (xb) xb.onclick = () => { S.showExp[S.i] = !S.showExp[S.i]; render(); };
     if (paged) {
-      document.getElementById('blkPrev').onclick = () => { S.i = Math.max(0, (Math.floor(S.i / BLOCK) - 1) * BLOCK); render(); };
-      document.getElementById('blkNext').onclick = () => { S.i = Math.min(total - 1, (Math.floor(S.i / BLOCK) + 1) * BLOCK); render(); };
       document.getElementById('nextOpen').onclick = () => {
         const n = S.questions.findIndex((q, k) => k > S.i && S.ans[k] === undefined);
         const m = n >= 0 ? n : S.questions.findIndex((q, k) => S.ans[k] === undefined);
-        if (m >= 0) { S.i = m; render(); }
+        if (m >= 0 && m !== S.i) { S.dir = m > S.i ? 1 : -1; S.i = m; render(); S.dir = 0; }
       };
     }
     const eb = document.getElementById('endBtn'); if (eb) eb.onclick = () => { if (done === total || confirm(S.mode === 'exam' ? 'Imtihonni hozir yakunlaysizmi? Javob berilmagan savollar xato hisoblanadi.' : 'Testni yakunlaysizmi? Javob berilmagan savollar javobsiz hisoblanadi.')) finish(); };
