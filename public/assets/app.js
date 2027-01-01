@@ -318,7 +318,17 @@ const FLAG = `<svg class="flag" viewBox="0 0 22 22" aria-hidden="true"><rect wid
 // Ovozli tushuntirish: sahifa qayta chizilganda ham ijro to'xtamasin, shuning uchun DOM dan tashqarida
 const voice = new Audio(); voice.preload = 'none';
 const voiceLabel = () => voice.paused ? '🔊 Ovozli tushuntirish' : '⏸ Ovozni to\'xtatish';
-['play', 'pause', 'ended'].forEach(ev => voice.addEventListener(ev, () => { const b = document.getElementById('voiceBtn'); if (b) b.textContent = voiceLabel(); }));
+['play', 'pause', 'ended'].forEach(ev => voice.addEventListener(ev, () => { const b = document.getElementById('voiceBtn'); if (!b) return; if (b.classList.contains('ib')) { const on = !voice.paused && !voice.ended; b.innerHTML = on ? TI.pause : TI.play; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Ovozli tushuntirishni to\'xtatish' : 'Ovozli tushuntirish'); } else b.textContent = voiceLabel(); }));
+const TI = {
+  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-6"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.2-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
+  cap: '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v5"/></svg>',
+  again: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'
+};
 function voiceToggle(src) {
   if (voice.getAttribute('src') !== src) voice.src = src;
   if (voice.paused) voice.play().catch(() => {}); else voice.pause();
@@ -355,7 +365,7 @@ function runTest(cfg) {
     }, 1000);
   }
   const onKey = e => {
-    if (S.done || e.target.matches('input,textarea') || document.querySelector('dialog.zoom[open]')) return;
+    if (e.target.matches("input,textarea") || document.querySelector("dialog.zoom[open], #rsBg")) return;
     const fk = /^F([1-6])$/.exec(e.key);
     const n = fk ? +fk[1] : parseInt(e.key, 10);
     if (n >= 1 && n <= 6) { e.preventDefault(); pick(n - 1); }
@@ -365,7 +375,7 @@ function runTest(cfg) {
   // Barmoq bilan chapga surilsa — keyingi savol, o'ngga — oldingi savol
   let sw = null;
   const onTouchStart = e => {
-    if (S.done || e.touches.length !== 1 || !e.target.closest('.testwrap') || e.target.closest('.numstrip, .ai-panel, dialog')) { sw = null; return; }
+    if (e.touches.length !== 1 || !e.target.closest('.testwrap') || e.target.closest('.numstrip, .ai-panel, dialog, .rs-bg')) { sw = null; return; }
     const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now(), lock: 0, dx: 0, card: $app.querySelector('.qcard') };
   };
   const edge = d => (d < 0 && S.i >= S.questions.length - 1) || (d > 0 && S.i <= 0);
@@ -416,30 +426,29 @@ function runTest(cfg) {
     const visible = S.questions.map((x, n) => ({ x, n })).filter(({ n }) => !paged || Math.floor(n / BLOCK) === Math.floor(S.i / BLOCK));
     $app.innerHTML = `<div class="testwrap">
     <div class="exam-top">
-      <span class="et-left"><button class="ghost" id="exitBtn" aria-label="Testdan chiqish">← <span class="lbl">Chiqish</span></button><span class="count">${esc(S.title)}</span></span>
-      <span class="et-mid">${S.mode === 'exam' ? `<span class="timer" id="timer">${fmt(S.left)}</span>` : `<span class="qpos">Savol ${S.i + 1} / ${total}</span>`}</span>
-      <span class="et-right">${S.mode === 'exam' ? `<span class="qpos">${S.i + 1} / ${total}</span>` : ''}${S.mode === 'exam' && done < total ? `<button class="ghost" id="endBtn">Yakunlash</button>` : ''}</span>
+      <span class="et-left"><button class="ghost ib" id="exitBtn" aria-label="Testdan chiqish" title="Chiqish">${TI.back}</button><span class="count">${esc(S.title)}</span></span>
+      <span class="et-mid">${S.mode === 'exam' ? `<span class="timer" id="timer">${fmt(S.left)}</span>` : `<span class="qpos">${S.i + 1} / ${total}</span>`}</span>
+      <span class="et-right">${S.mode === 'exam' ? `<span class="qpos">${S.i + 1} / ${total}</span>` : ''}${S.done ? `<button class="ghost ib res" id="resBtn" aria-label="Natijalar" title="Natijalar">${TI.chart}</button>` : `<button class="ghost ib${done === total ? ' ready' : ''}" id="endBtn" aria-label="Yakunlash" title="Yakunlash">${TI.flag}</button>`}</span>
     </div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${done / total * 100}%"></i></div>
     <div class="numstrip grid2">${paged ? `<button id="blkPrev" ${S.i < BLOCK ? 'disabled' : ''} aria-label="Oldingi 50">‹</button>` : ''}${visible.map(({ x, n }) => { const a = S.ans[n]; const c = a === undefined ? '' : (a === x.correct ? 'g' : 'r'); return `<button class="${c} ${n === S.i ? 'cur' : ''}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}${paged ? `<button id="blkNext" ${Math.floor(S.i / BLOCK) >= Math.floor((total - 1) / BLOCK) ? 'disabled' : ''} aria-label="Keyingi 50">›</button><button id="nextOpen" style="padding:0 10px">Javobsiz savolga</button>` : ''}</div>
     <article class="qcard ${q.image ? 'has-img' : ''}${S.dir ? (S.dir > 0 ? ' slide-next' : ' slide-prev') : ''}">
+      <h2 class="qtitle">${esc(q.question)}</h2>
       ${q.image ? `<div class="qimg" role="button" tabindex="0" title="Kattalashtirish uchun bosing" aria-label="Rasmni kattalashtirish">${renderImage(q.image)}</div>` : ''}
       <div class="qbody">
-        <h2>${esc(q.question)}</h2>
         <div class="answers">${q.options.map((o, k) => {
           let cls = ''; if (answered) { if (k === q.correct) cls = 'ok'; else if (k === chosen) cls = 'bad'; }
           return `<button class="ans ${cls}" data-k="${k}" ${answered ? 'disabled' : ''}><span class="k">F${k + 1}</span><span>${esc(o)}</span></button>`;
         }).join('')}</div>
         ${answered ? `<div class="verdict-line ${chosen === q.correct ? 'ok' : 'bad'}">${chosen === q.correct ? "✓ To'g'ri javob" : "✕ Noto'g'ri javob"}</div>` : ''}
-        ${q.audio && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn voice" id="voiceBtn">${voice.getAttribute('src') === q.audio ? voiceLabel() : '🔊 Ovozli tushuntirish'}</button>` : ''}
         ${AI_ON && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn ai" id="aiBtn">🤖 AI tushuntirsin</button>` : ''}
-        ${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="sharh-btn" id="expBtn" aria-expanded="${!!S.showExp[S.i]}">${S.showExp[S.i] ? 'Sharhni yashirish' : "💡 Sharhni ko'rish"}</button>${S.showExp[S.i] ? `<div class="explain fade">${esc(q.explanation)}</div>` : ''}` : ''}
+        ${q.explanation && (S.mode !== 'exam' || answered) && S.showExp[S.i] ? `<div class="explain fade">${esc(q.explanation)}</div>` : ''}
       </div>
     </article>
     <div class="nav">
-      <button class="btn secondary" id="prevBtn" ${S.i === 0 ? 'disabled' : ''}>Oldingi</button>
-      ${paged ? `<span class="muted" style="align-self:center;font-size:14px">To'g'ri: ${right()} · xato: ${wrong()} · javob berildi: ${done}</span>` : ''}
-      ${done === total ? `<button class="btn" id="finBtn">Natijani ko'rish</button>` : `<button class="btn" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''}>Keyingi</button>`}
+      <span class="nav-l"><button class="ib" id="prevBtn" ${S.i === 0 ? 'disabled' : ''} aria-label="Oldingi savol" title="Oldingi savol">${TI.back}</button><button class="ib" id="nextBtn" ${S.i === total - 1 ? 'disabled' : ''} aria-label="Keyingi savol" title="Keyingi savol">${TI.next}</button></span>
+      ${paged ? `<span class="muted nav-stat">To'g'ri: ${right()} · xato: ${wrong()} · javob berildi: ${done}</span>` : ''}
+      <span class="nav-r">${q.audio && (S.mode !== 'exam' || answered) ? (() => { const on = voice.getAttribute('src') === q.audio && !voice.paused && !voice.ended; return `<button class="ib${on ? ' on' : ''}" id="voiceBtn" aria-label="${on ? "Ovozli tushuntirishni to'xtatish" : 'Ovozli tushuntirish'}" title="Ovozli tushuntirish">${on ? TI.pause : TI.play}</button>`; })() : ''}${q.explanation && (S.mode !== 'exam' || answered) ? `<button class="ib${S.showExp[S.i] ? ' on' : ''}" id="expBtn" aria-pressed="${!!S.showExp[S.i]}" aria-label="Sharh" title="Sharhni ko'rish">${TI.cap}</button>` : ''}</span>
     </div>
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
     watchImage($app.querySelector('.qimg'));
@@ -454,7 +463,6 @@ function runTest(cfg) {
     $app.querySelectorAll('.numstrip button[data-n]').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (n === S.i) return; S.dir = n > S.i ? 1 : -1; S.i = n; render(); S.dir = 0; });
     document.getElementById('prevBtn').onclick = () => move(-1);
     const nb = document.getElementById('nextBtn'); if (nb) nb.onclick = () => move(1);
-    const fb = document.getElementById('finBtn'); if (fb) fb.onclick = finish;
     const vb = document.getElementById('voiceBtn'); if (vb) vb.onclick = () => voiceToggle(q.audio);
     const ab = document.getElementById('aiBtn'); if (ab) ab.onclick = () => aiExplain(q, chosen);
     const xb = document.getElementById('expBtn'); if (xb) xb.onclick = () => { S.showExp[S.i] = !S.showExp[S.i]; render(); };
@@ -467,8 +475,10 @@ function runTest(cfg) {
         if (m >= 0) { S.i = m; render(); }
       };
     }
-    const eb = document.getElementById('endBtn'); if (eb) eb.onclick = () => { if (confirm('Imtihonni hozir yakunlaysizmi? Javob berilmagan savollar xato hisoblanadi.')) finish(); };
-    document.getElementById('exitBtn').onclick = () => { if (S.mode === 'marathon' || !done || confirm('Chiqsangiz, natija saqlanmaydi. Chiqasizmi?')) go('/'); };
+    const eb = document.getElementById('endBtn'); if (eb) eb.onclick = () => { if (done === total || confirm(S.mode === 'exam' ? 'Imtihonni hozir yakunlaysizmi? Javob berilmagan savollar xato hisoblanadi.' : 'Testni yakunlaysizmi? Javob berilmagan savollar javobsiz hisoblanadi.')) finish(); };
+    const rb = document.getElementById('resBtn'); if (rb) rb.onclick = () => { S.sheet = true; mountSheet(); };
+    if (S.done && S.sheet) mountSheet();
+    document.getElementById('exitBtn').onclick = () => { if (S.mode === 'marathon' || S.done || !done || confirm('Chiqsangiz, natija saqlanmaydi. Chiqasizmi?')) go('/'); };
   }
   function pick(k) {
     const q = S.questions[S.i];
@@ -479,6 +489,9 @@ function runTest(cfg) {
     render();
     if (S.mode === 'exam' && wrong() > S.maxErrors) { S.done = true; setTimeout(finish, 1300); return; }
     // to'g'ri javobdan keyin avtomatik keyingi savolga o'tish
+    if (S.mode !== 'marathon' && Object.keys(S.ans).length === S.questions.length) {
+      const hash = S.hash; setTimeout(() => { if (!S.done && curKey() === hash) finish(); }, 1100); return;
+    }
     if (k === q.correct && S.i < S.questions.length - 1) {
       const at = S.i, hash = S.hash;
       setTimeout(() => { if (!S.done && S.i === at && curKey() === hash) move(1); }, 900);
@@ -489,37 +502,50 @@ function runTest(cfg) {
     S.i = n; S.dir = d; render(); S.dir = 0; window.scrollTo(0, 0);
   }
   function finish() {
-    if (curKey() !== S.hash) return;
-    if (cleanup) { cleanup(); cleanup = null; }
+    if (curKey() !== S.hash || S.done && S.result) return;
+    clearInterval(timer);
     S.done = true;
-    const total = S.questions.length, r = right(), answeredAll = Object.keys(S.ans).length === total;
-    const w = total - r;
-    let verdict, color = 'var(--ink)';
-    if (S.mode === 'exam') {
-      const passed = answeredAll && wrong() <= S.maxErrors;
-      progress.saveExam(r, passed);
-      verdict = passed ? "Imtihondan o'tdingiz" : wrong() > S.maxErrors ? `O'ta olmadingiz: ${S.maxErrors} tadan ko'p xato` : S.left <= 0 ? 'Vaqt tugadi' : 'Imtihon yakunlanmadi';
-      color = passed ? 'var(--green)' : 'var(--red)';
-    } else {
-      if (S.mode === 'ticket') progress.saveTicket(S.ticket, r, total);
-      verdict = w === 0 ? "Barcha javoblar to'g'ri" : `${w} ta xato`;
-      color = w <= 2 ? 'var(--green)' : 'var(--ink)';
-    }
+    const total = S.questions.length, r = right(), wr = wrong(), un = total - Object.keys(S.ans).length, answeredAll = un === 0;
+    const passed = S.mode === 'exam' ? (answeredAll && wr <= S.maxErrors) : (total - r) <= 2;
+    if (S.mode === 'exam') progress.saveExam(r, passed);
+    else if (S.mode === 'ticket') progress.saveTicket(S.ticket, r, total);
     saveAttempt({ mode: S.mode, ref: S.mode === 'ticket' ? String(S.ticket) : S.mode === 'topic' ? (S.topicId || '') : '', total, correct: r,
-      passed: S.mode === 'exam' ? (answeredAll && wrong() <= S.maxErrors) : w <= 2, seconds: Math.round((Date.now() - S.started) / 1000) });
-    const wrongList = S.questions.map((q, i) => ({ q, a: S.ans[i] })).filter(x => x.a !== x.q.correct);
-    $app.innerHTML = `<section class="result fade"><div class="panel result-card">
-      <div class="big display" style="color:${color}">${r}/${total}</div>
-      <div class="verdict display">${verdict}</div>
-      <div class="actions">
-        ${S.mode === 'exam' ? `<a class="btn" href="${H}/imtihon">Yana topshirish</a>` : ''}
-        ${S.mode === 'marathon' ? `<a class="btn" href="${H}/marafon">Barcha testlar sahifasi</a>` : ''}
-        ${S.mode === 'ticket' && META && S.ticket < META.tickets ? `<a class="btn" href="${H}/bilet/${S.ticket + 1}">Keyingi bilet</a>` : ''}${S.mode === 'ticket' ? `<a class="btn secondary" href="${H}/biletlar">Barcha biletlar</a>` : ''}
-        ${progress.mistakes().length ? `<a class="btn secondary" href="${H}/xatolar">Xatolar ustida ishlash</a>` : ''}
-        <a class="btn secondary" href="${H}/">Bosh sahifa</a>
-      </div></div></section>
-      ${wrongList.length ? `<h2 class="h2">Xato yoki javobsiz qolgan savollar</h2><div class="review">${wrongList.map(x => `<div class="explain"><b>${esc(x.q.question)}</b>To'g'ri javob: ${esc(x.q.options[x.q.correct])}.${x.q.explanation ? ' ' + esc(x.q.explanation) : ''}</div>`).join('')}</div>` : ''}`;
-    window.scrollTo(0, 0);
+      passed, seconds: Math.round((Date.now() - S.started) / 1000) });
+    const pct = Math.round(r / total * 100);
+    const sub = S.mode === 'exam' && !passed && S.left <= 0 ? 'Vaqt tugadi' : passed ? "O'tdingiz" : "O'ta olmadingiz";
+    const doneHref = S.mode === 'ticket' ? '/biletlar' : S.mode === 'exam' ? '/imtihon' : S.mode === 'marathon' ? '/marafon' : S.mode === 'topic' ? '/mavzular' : '/';
+    const extra = [
+      S.mode === 'ticket' && META && S.ticket < META.tickets ? `<a href="${H}/bilet/${S.ticket + 1}">Keyingi bilet</a>` : '',
+      progress.mistakes().length ? `<a href="${H}/xatolar">Xatolar ustida ishlash</a>` : ''
+    ].filter(Boolean).join('');
+    S.result = `<div class="rs-bg" id="rsBg"><section class="rsheet ${passed ? 'pass' : 'fail'}" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+      <button class="rs-handle" id="rsClose" aria-label="Natijalarni yopish"></button>
+      <h2 id="rsTitle">Natijalar</h2>
+      <div class="rs-ring" style="--p:${pct}"><div><b>${pct}%</b><small>${sub}</small></div></div>
+      <div class="rs-stats">
+        <div class="st ok"><i aria-hidden="true">✓</i><b>${r}</b><span>To'g'ri</span></div>
+        <div class="st bad"><i aria-hidden="true">✕</i><b>${wr}</b><span>Noto'g'ri</span></div>
+        <div class="st none"><i aria-hidden="true">—</i><b>${un}</b><span>Javobsiz</span></div>
+      </div>
+      ${total <= 60 ? `<h3>Savollar</h3><div class="rs-grid">${S.questions.map((x, n) => { const a = S.ans[n]; return `<button class="${a === undefined ? '' : a === x.correct ? 'g' : 'r'}" data-n="${n}" aria-label="${n + 1}-savol">${n + 1}</button>`; }).join('')}</div>` : ''}
+      <div class="rs-act"><button class="btn secondary" id="rsAgain">${TI.again}<span>Qayta</span></button><a class="btn" href="${H}${doneHref}">Yakunlash</a></div>
+      ${extra ? `<div class="rs-more">${extra}</div>` : ''}
+    </section></div>`;
+    S.sheet = true;
+    render();
+  }
+  function mountSheet() {
+    const old = document.getElementById('rsBg'); if (old) old.remove();
+    const tw = $app.querySelector('.testwrap'); if (!tw || !S.result) return;
+    tw.insertAdjacentHTML('beforeend', S.result);
+    const bg = document.getElementById('rsBg');
+    const close = () => { S.sheet = false; bg.classList.add('out'); setTimeout(() => bg.remove(), 200); };
+    bg.onclick = e => { if (e.target === bg) close(); };
+    document.getElementById('rsClose').onclick = close;
+    bg.querySelectorAll('.rs-grid button').forEach(b => b.onclick = () => { S.sheet = false; const n = +b.dataset.n; S.dir = n > S.i ? 1 : n < S.i ? -1 : 0; S.i = n; render(); S.dir = 0; });
+    document.getElementById('rsAgain').onclick = () => S.mode === 'marathon' ? go('/marafon') : router();
+    if (!bg.dataset.kb) { bg.dataset.kb = 1; bg.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); }
+    const f = bg.querySelector('.rs-act .btn:last-child'); if (f) f.focus({ preventScroll: true });
   }
   render();
 }
