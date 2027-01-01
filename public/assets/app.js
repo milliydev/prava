@@ -366,19 +366,44 @@ function runTest(cfg) {
   let sw = null;
   const onTouchStart = e => {
     if (S.done || e.touches.length !== 1 || !e.target.closest('.testwrap') || e.target.closest('.numstrip, .ai-panel, dialog')) { sw = null; return; }
-    const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now() };
+    const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now(), lock: 0, dx: 0, card: $app.querySelector('.qcard') };
   };
+  const edge = d => (d < 0 && S.i >= S.questions.length - 1) || (d > 0 && S.i <= 0);
+  const onTouchMove = e => {
+    if (!sw || !sw.card) return;
+    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.lock) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      sw.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : -1;
+    }
+    if (sw.lock < 0) return;
+    sw.dx = dx;
+    const v = edge(dx) ? dx * .25 : dx;
+    sw.card.style.transition = 'none';
+    sw.card.style.transform = `translate3d(${v}px,0,0)`;
+    sw.card.style.opacity = String(1 - Math.min(Math.abs(v) / 900, .35));
+  };
+  const springBack = card => { card.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1), opacity .22s'; card.style.transform = ''; card.style.opacity = ''; };
   const onTouchEnd = e => {
     if (!sw) return;
-    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 800) return;
-    if (document.querySelector('dialog.zoom[open]')) return;
-    move(dx < 0 ? 1 : -1);
+    const s = sw; sw = null;
+    if (s.lock !== 1 || !s.card) return;
+    const dx = s.dx, dt = Date.now() - s.t, fast = Math.abs(dx) / Math.max(dt, 1) > .3;
+    if (document.querySelector('dialog.zoom[open]') || edge(dx) || (Math.abs(dx) < 70 && !(fast && Math.abs(dx) > 30))) { springBack(s.card); return; }
+    const d = dx < 0 ? 1 : -1, w = s.card.offsetWidth || window.innerWidth;
+    s.card.style.transition = 'transform .16s cubic-bezier(.4,0,1,1), opacity .16s';
+    s.card.style.transform = `translate3d(${-d * w * .6}px,0,0)`;
+    s.card.style.opacity = '0';
+    let done = false; const go = () => { if (done) return; done = true; move(d); };
+    s.card.addEventListener('transitionend', go, { once: true }); setTimeout(go, 190);
   };
+  const onTouchCancel = () => { if (sw && sw.card) springBack(sw.card); sw = null; };
   document.addEventListener('touchstart', onTouchStart, { passive: true });
+  document.addEventListener('touchmove', onTouchMove, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
+  document.addEventListener('touchcancel', onTouchCancel, { passive: true });
   document.addEventListener('keydown', onKey);
-  cleanup = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('touchstart', onTouchStart); document.removeEventListener('touchend', onTouchEnd); voice.pause(); };
+  cleanup = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('touchstart', onTouchStart); document.removeEventListener('touchend', onTouchEnd); document.removeEventListener('touchmove', onTouchMove); document.removeEventListener('touchcancel', onTouchCancel); voice.pause(); };
 
   const wrong = () => Object.entries(S.ans).filter(([i, a]) => a !== S.questions[i].correct).length;
   const right = () => Object.entries(S.ans).filter(([i, a]) => a === S.questions[i].correct).length;
@@ -387,6 +412,7 @@ function runTest(cfg) {
     const q = S.questions[S.i], chosen = S.ans[S.i], answered = chosen !== undefined;
     if (voice.getAttribute('src') && voice.getAttribute('src') !== q.audio) voice.pause();
     const done = Object.keys(S.ans).length, total = S.questions.length;
+    const oldStrip = $app.querySelector('.testwrap .numstrip'), stripX = oldStrip ? oldStrip.scrollLeft : 0;
     const visible = S.questions.map((x, n) => ({ x, n })).filter(({ n }) => !paged || Math.floor(n / BLOCK) === Math.floor(S.i / BLOCK));
     $app.innerHTML = `<div class="testwrap">
     <div class="exam-top">
@@ -418,8 +444,14 @@ function runTest(cfg) {
     <p class="keyhint">Klaviatura: F1–F4 yoki 1–4 — javob tanlash, ← → — savollar orasida o'tish.</p></div>`;
     watchImage($app.querySelector('.qimg'));
     preloadImage(S.questions[S.i + 1]);
+    const strip = $app.querySelector('.numstrip'), curB = strip && strip.querySelector('button.cur');
+    if (strip && curB) {
+      strip.scrollLeft = stripX;
+      const to = curB.offsetLeft - strip.offsetLeft - (strip.clientWidth - curB.offsetWidth) / 2;
+      if (Math.abs(strip.scrollLeft - to) > 2) strip.scrollTo({ left: Math.max(0, to), behavior: oldStrip ? 'smooth' : 'auto' });
+    }
     $app.querySelectorAll('.ans').forEach(b => b.onclick = () => pick(+b.dataset.k));
-    $app.querySelectorAll('.numstrip button[data-n]').forEach(b => b.onclick = () => { S.i = +b.dataset.n; render(); });
+    $app.querySelectorAll('.numstrip button[data-n]').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (n === S.i) return; S.dir = n > S.i ? 1 : -1; S.i = n; render(); S.dir = 0; });
     document.getElementById('prevBtn').onclick = () => move(-1);
     const nb = document.getElementById('nextBtn'); if (nb) nb.onclick = () => move(1);
     const fb = document.getElementById('finBtn'); if (fb) fb.onclick = finish;
