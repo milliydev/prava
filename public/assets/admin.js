@@ -35,7 +35,7 @@ async function refreshTopics() {
 }
 async function showPanel() {
   if (!token) return showLogin();
-  $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); $('instrPanel').classList.add('hidden'); $('topicPanel').classList.add('hidden'); $('backupPanel').classList.add('hidden'); $('userPanel').classList.add('hidden'); $('ticketPanel').classList.add('hidden'); $('logoutBtn').classList.remove('hidden');
+  $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); $('instrPanel').classList.add('hidden'); $('topicPanel').classList.add('hidden'); $('backupPanel').classList.add('hidden'); $('userPanel').classList.add('hidden'); $('statPanel').classList.add('hidden'); $('ticketPanel').classList.add('hidden'); $('logoutBtn').classList.remove('hidden');
   document.querySelectorAll('#tabs .chip').forEach(c => c.classList.toggle('on', c.dataset.tab === 'panel'));
   await refreshTopics();
   $('fImage').innerHTML = '<option value="">Rasmsiz</option>' + Object.entries(SIGNS).map(([k, s]) => `<option value="sign:${k}">Belgi: ${esc(s.n)}</option>`).join('') + '<option value="__custom">Yuklangan rasm</option>';
@@ -205,6 +205,8 @@ document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => {
   $('topicPanel').classList.toggle('hidden', b.dataset.tab !== 'topicPanel');
   $('backupPanel').classList.toggle('hidden', b.dataset.tab !== 'backupPanel');
   $('userPanel').classList.toggle('hidden', b.dataset.tab !== 'userPanel');
+  $('statPanel').classList.toggle('hidden', b.dataset.tab !== 'statPanel');
+  if (b.dataset.tab === 'statPanel') statOpen(); else statClose();
   if (b.dataset.tab === 'userPanel') { uPage = 1; loadUsers(); }
   if (b.dataset.tab === 'backupPanel') loadBackups();
   $('admStats').classList.toggle('hidden', b.dataset.tab !== 'panel');
@@ -535,3 +537,135 @@ document.querySelectorAll('.table-wrap table').forEach(t => {
   labelCells(t);
   new MutationObserver(() => labelCells(t)).observe(t.querySelector('tbody') || t, { childList: true });
 });
+
+
+/* ================= Statistika ================= */
+const ST = { period: 'day', date: '', metric: 'visitors', page: 1, live: null, data: null };
+const stPad = n => String(n).padStart(2, '0');
+const tashkentToday = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+const MODE_NAME = { ticket: 'Bilet', exam: 'Imtihon', topic: 'Mavzu', marathon: 'Barcha testlar', mistakes: 'Xatolar ustida', quiz: 'Viktorina' };
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const tm = ms => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' });
+const dtT = ms => new Date(ms).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' });
+const fmtN = n => (n || 0).toLocaleString('ru-RU');
+function pageName(p) {
+  p = String(p || '/').replace(/\/+$/, '') || '/';
+  const m = p.split('/').filter(Boolean);
+  const names = { '': 'Bosh sahifa', biletlar: 'Biletlar ro\'yxati', imtihon: 'Imtihon sahifasi', 'imtihon-boshlash': 'Imtihon (yechish)', marafon: 'Barcha testlar', 'marafon-yechish': 'Barcha testlar (yechish)', mavzular: 'Mavzular', belgilar: 'Yo\'l belgilari', qollanma: 'Qo\'llanma', xatolar: 'Xatolar ustida ishlash', viktorina: 'Viktorina', 'viktorina-boshlash': 'Viktorina (yechish)', tarif: 'Tariflar', instruktorlar: 'Instruktorlar' };
+  if (m[0] === 'bilet' && m[1]) return `${m[1]}-bilet`;
+  if (m[0] === 'mavzu' && m[1]) { const t = TOPICS.find(x => x.id === m[1]); return `Mavzu: ${t ? t.title : m[1]}`; }
+  if (m[0] === 'bob' && m[1]) return `Qo'llanma: ${m[1]}-bob`;
+  return names[m[0] || ''] || p;
+}
+const testName = (mode, ref) => mode === 'ticket' ? `${ref}-bilet` : mode === 'topic' ? `Mavzu: ${(TOPICS.find(x => x.id === ref) || {}).title || ref || '—'}` : (MODE_NAME[mode] || mode || 'Test');
+const devIcon = t => t === 'Telefon' ? '📱' : t === 'Planshet' ? '📲' : '💻';
+function evText(e) {
+  let d = {}; try { d = e.detail ? JSON.parse(e.detail) : {}; } catch (x) {}
+  if (e.kind === 'view') return `<span class="ev v">Ochdi</span> ${esc(pageName(e.path))}`;
+  if (e.kind === 'start') return `<span class="ev s">Test boshladi</span> ${esc(testName(d.mode, d.ref))}${d.total ? ` · ${d.total} savol` : ''}`;
+  if (e.kind === 'finish') return `<span class="ev ${d.passed ? 'ok' : 'bad'}">Test yakunladi</span> ${esc(testName(d.mode, d.ref))} — <b>${d.correct}/${d.total}</b>${d.passed ? ' · o\'tdi' : ' · o\'ta olmadi'}${d.seconds ? ` · ${Math.floor(d.seconds / 60)} daq ${d.seconds % 60} s` : ''}`;
+  if (e.kind === 'voice') return `<span class="ev a">Ovozli tushuntirish</span> tingladi · ${esc(pageName(e.path))}`;
+  if (e.kind === 'explain') return `<span class="ev a">Sharhni</span> ochdi · ${esc(pageName(e.path))}`;
+  return esc(e.kind);
+}
+function stSyncInputs() {
+  const p = ST.period;
+  $('stDay').classList.toggle('hidden', p !== 'day'); $('stMonth').classList.toggle('hidden', p !== 'month'); $('stYear').classList.toggle('hidden', p !== 'year');
+  const today = tashkentToday();
+  if (!ST.date) ST.date = p === 'year' ? today.slice(0, 4) : p === 'month' ? today.slice(0, 7) : today;
+  if (p === 'day') { $('stDay').value = ST.date; $('stDay').max = today; }
+  if (p === 'month') { $('stMonth').value = ST.date; $('stMonth').max = today.slice(0, 7); }
+  if (p === 'year') { const y = +today.slice(0, 4); $('stYear').innerHTML = Array.from({ length: 6 }, (_, i) => y - i).map(v => `<option ${String(v) === ST.date ? 'selected' : ''}>${v}</option>`).join(''); }
+  document.querySelectorAll('#statPanel .seg [data-period]').forEach(b => b.classList.toggle('on', b.dataset.period === p));
+}
+function stShift(d) {
+  const p = ST.period;
+  if (p === 'day') { const t = new Date(ST.date + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + d); ST.date = t.toISOString().slice(0, 10); }
+  else if (p === 'month') { let [y, m] = ST.date.split('-').map(Number); m += d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ST.date = `${y}-${stPad(m)}`; }
+  else ST.date = String(+ST.date + d);
+  const today = tashkentToday(), lim = p === 'day' ? today : p === 'month' ? today.slice(0, 7) : today.slice(0, 4);
+  if (ST.date > lim) ST.date = lim;
+  ST.page = 1; stSyncInputs(); loadStats();
+}
+function barList(rows, total) {
+  if (!rows || !rows.length) return '<p class="muted st-empty">Ma\'lumot yo\'q</p>';
+  const max = Math.max(...rows.map(r => r.n)), sum = total || rows.reduce((a, r) => a + r.n, 0);
+  return `<ul class="st-bars">${rows.map(r => `<li><span class="l">${esc(r.k === 'tg' ? 'Telegram ilova' : r.k === 'web' ? 'Sayt (brauzer)' : r.k || '—')}</span><span class="b"><i style="width:${Math.max(3, r.n / max * 100)}%"></i></span><span class="n">${fmtN(r.n)} <small>${Math.round(r.n / sum * 100)}%</small></span></li>`).join('')}</ul>`;
+}
+function drawChart() {
+  const d = ST.data; if (!d) return;
+  const m = ST.metric, rows = d.series, max = Math.max(1, ...rows.map(r => r[m]));
+  const label = k => d.group === 'hour' ? k.slice(0, 2) : d.group === 'day' ? String(+k.slice(8)) : MONTHS[+k.slice(5) - 1].slice(0, 3);
+  const full = k => d.group === 'hour' ? `${k}–${k.slice(0, 2)}:59` : d.group === 'day' ? `${+k.slice(8)} ${MONTHS[+k.slice(5, 7) - 1]}` : `${MONTHS[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
+  const unit = { visitors: 'odam', views: 'sahifa', tests: 'test' }[m];
+  const step = max <= 5 ? 1 : Math.ceil(max / 4);
+  const ticks = []; for (let v = 0; v <= max; v += step) ticks.push(v);
+  $('stChart').innerHTML = `<div class="st-y">${ticks.reverse().map(v => `<span style="bottom:${v / max * 100}%">${fmtN(v)}</span>`).join('')}</div>
+    <div class="st-cols" style="--n:${rows.length}">${rows.map(r => `<div class="c${r[m] ? '' : ' z'}" title="${esc(full(r.key))}: ${fmtN(r[m])} ${unit}"><i style="height:${r[m] / max * 100}%"><em>${r[m] ? fmtN(r[m]) : ''}</em></i><span>${esc(label(r.key))}</span></div>`).join('')}</div>`;
+  $('stChartTitle').textContent = d.group === 'hour' ? 'Soatlar bo\'yicha' : d.group === 'day' ? 'Kunlar bo\'yicha' : 'Oylar bo\'yicha';
+}
+async function loadStats() {
+  try {
+    const q = new URLSearchParams({ period: ST.period, date: ST.date });
+    const d = await api('/admin/stats?' + q); ST.data = d;
+    const s = d.summary, card = (c, icon, n, l, sub) => `<div class="card3 adm-stat"><span class="ic ${c}">${SVG(icon)}</span><span><b>${n}</b><small>${l}</small>${sub ? `<em>${sub}</em>` : ''}</span></div>`;
+    $('stCards').innerHTML =
+      card('c-indigo', "<circle cx='9' cy='8' r='4'/><path d='M2 21c1-4 3.8-6 7-6s6 2 7 6'/><path d='M16 4a4 4 0 0 1 0 8M19 15c1.6 1 2.6 3 3 6'/>", fmtN(s.visitors), 'Kirgan odamlar', `${fmtN(s.new_visitors)} yangi · ${fmtN(Math.max(0, s.visitors - s.new_visitors))} qaytgan`)
+      + card('c-mint', "<path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/>", fmtN(s.views), 'Sahifa ochildi', s.visitors ? `odam boshiga ${(s.views / s.visitors).toFixed(1)}` : '')
+      + card('c-amber', "<path d='M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z'/><path d='M10 9v6'/>", fmtN(s.finished), 'Test yakunlandi', `${fmtN(s.started)} ta boshlangan`)
+      + card('c-red', "<path d='M20 6L9 17l-5-5'/>", s.finished ? Math.round(s.passed / s.finished * 100) + '%' : '—', 'O\'tish darajasi', s.avg_pct != null ? `o'rtacha natija ${s.avg_pct}%` : '')
+      + card('c-deep', "<path d='M21 4L3 11l6 2 2 6 3-4 5 4z'/>", fmtN(s.tg_users), 'Telegram orqali kirgan', '');
+    drawChart();
+    const tv = d.devices.dtype.reduce((a, r) => a + r.n, 0);
+    $('stDtype').innerHTML = barList(d.devices.dtype.map(r => ({ ...r, k: `${devIcon(r.k)} ${r.k}` })), tv);
+    $('stOs').innerHTML = barList(d.devices.os, tv);
+    $('stBrowser').innerHTML = barList(d.devices.src, tv) + (d.devices.browser.some(r => r.k !== 'Telegram') ? '<h3 class="st-sub">Brauzerlar</h3>' + barList(d.devices.browser.filter(r => r.k !== 'Telegram'), 0) : '');
+    $('stPages').innerHTML = d.pages.length ? `<table class="st-t"><thead><tr><th>Sahifa</th><th>Ochildi</th><th>Odam</th></tr></thead><tbody>${d.pages.map(p => `<tr><td>${esc(pageName(p.k))}</td><td>${fmtN(p.n)}</td><td>${fmtN(p.u)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted st-empty">Ma\'lumot yo\'q</p>';
+    $('stTests').innerHTML = d.tests.length ? `<table class="st-t"><thead><tr><th>Test</th><th>Yechildi</th><th>O'tdi</th></tr></thead><tbody>${d.tests.map(t => `<tr><td>${esc(testName(t.mode, t.ref))}</td><td>${fmtN(t.n)}</td><td>${fmtN(t.passed)} <small class="muted">(${Math.round((t.passed || 0) / t.n * 100)}%)</small></td></tr>`).join('')}</tbody></table>` : '<p class="muted st-empty">Bu davrda test yakunlanmagan</p>';
+    loadVisitors();
+  } catch (err) { toast(err.message); }
+}
+async function loadVisitors() {
+  try {
+    const d = await api('/admin/stats/visitors?' + new URLSearchParams({ period: ST.period, date: ST.date, page: ST.page }));
+    $('stVisCount').textContent = `${fmtN(d.total)} ta qurilma`;
+    $('stVisRows').innerHTML = d.items.length ? d.items.map(v => `<tr>
+      <td><b>${v.name ? esc(v.name) : 'Mehmon'}</b>${v.username ? ` <small class="muted">@${esc(v.username)}</small>` : ''}<br><small class="muted">${v.is_new ? '<span class="tag ok">yangi</span>' : `birinchi marta: ${esc(v.first_day || '—')}`}</small></td>
+      <td>${devIcon(v.dtype)} ${esc(v.dtype || '—')}<br><small class="muted">${esc(v.os || '')} · ${esc(v.browser || '')}${v.screen ? ' · ' + esc(v.screen) : ''}</small></td>
+      <td><small>${ST.period === 'day' ? `${tm(v.first_at)} – ${tm(v.last_at)}` : `${dtT(v.first_at)}<br>${dtT(v.last_at)} · ${v.days} kun`}</small></td>
+      <td>${fmtN(v.views)}</td><td>${fmtN(v.tests)}</td>
+      <td><button class="btn secondary small" data-dev="${esc(v.device)}">Nima qildi</button></td></tr>`).join('')
+      : `<tr><td colspan="6" class="muted">Bu davrda hech kim kirmagan.</td></tr>`;
+    $('stVisPager').innerHTML = d.pages > 1 ? `<button class="btn secondary small" ${ST.page <= 1 ? 'disabled' : ''} data-sp="-1">Oldingi</button><span class="muted">${ST.page} / ${d.pages}</span><button class="btn secondary small" ${ST.page >= d.pages ? 'disabled' : ''} data-sp="1">Keyingi</button>` : '';
+  } catch (err) { toast(err.message); }
+}
+async function openDevice(id) {
+  try {
+    const d = await api(`/admin/stats/device/${encodeURIComponent(id)}?` + new URLSearchParams({ period: ST.period, date: ST.date }));
+    const last = d.days[0] || {};
+    $('devTitle').textContent = `${devIcon(last.dtype)} ${last.dtype || 'Qurilma'} — ${last.os || ''}`;
+    $('devInfo').innerHTML = `${esc(last.browser || '')}${last.screen ? ' · ekran ' + esc(last.screen) : ''} · birinchi marta: <b>${d.first.first_at ? dtT(d.first.first_at) : '—'}</b> · jami ${d.days.length} kun kirgan`;
+    let prevDay = '';
+    $('devFeed').innerHTML = d.events.length ? d.events.map(e => { const day = new Date(e.ts + 5 * 3600000).toISOString().slice(0, 10); const h = day !== prevDay ? `<li class="day">${esc(day)}</li>` : ''; prevDay = day; return `${h}<li><time>${tm(e.ts)}</time><span>${evText(e)}</span></li>`; }).join('') : '<li class="muted">Bu davrda harakat yo\'q</li>';
+    $('devDlg').showModal();
+  } catch (err) { toast(err.message); }
+}
+async function loadLive() {
+  try {
+    const d = await api('/admin/stats/live');
+    $('stLive').querySelector('b').textContent = fmtN(d.online);
+    $('stLive').classList.toggle('on', d.online > 0);
+    $('stFeed').innerHTML = d.items.length ? d.items.map(e => `<li><time>${tm(e.ts)}</time><span>${evText(e)}</span><small class="muted">${devIcon(e.dtype)} ${esc(e.os || '')} · ${esc(e.browser || '')}</small></li>`).join('') : '<li class="muted">Hali harakat yo\'q</li>';
+  } catch (err) { /* jim */ }
+}
+function statOpen() { stSyncInputs(); loadStats(); loadLive(); clearInterval(ST.live); ST.live = setInterval(() => { if (!document.hidden) loadLive(); }, 15000); }
+function statClose() { clearInterval(ST.live); ST.live = null; }
+document.querySelectorAll('#statPanel .seg [data-period]').forEach(b => b.onclick = () => { ST.period = b.dataset.period; ST.date = ''; ST.page = 1; stSyncInputs(); loadStats(); });
+document.querySelectorAll('#stMetric [data-m]').forEach(b => b.onclick = () => { ST.metric = b.dataset.m; document.querySelectorAll('#stMetric [data-m]').forEach(x => x.classList.toggle('on', x === b)); drawChart(); });
+$('stDay').onchange = e => { if (e.target.value) { ST.date = e.target.value; ST.page = 1; loadStats(); } };
+$('stMonth').onchange = e => { if (e.target.value) { ST.date = e.target.value; ST.page = 1; loadStats(); } };
+$('stYear').onchange = e => { ST.date = e.target.value; ST.page = 1; loadStats(); };
+$('stPrev').onclick = () => stShift(-1); $('stNext').onclick = () => stShift(1);
+$('stToday').onclick = () => { ST.date = ''; ST.page = 1; stSyncInputs(); loadStats(); };
+$('stVisPager').onclick = e => { const b = e.target.closest('[data-sp]'); if (b) { ST.page += +b.dataset.sp; loadVisitors(); } };
+$('stVisRows').onclick = e => { const b = e.target.closest('[data-dev]'); if (b) openDevice(b.dataset.dev); };

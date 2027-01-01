@@ -19,6 +19,7 @@
     <a class="logo" href="/" aria-label="Saytga o'tish"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="12" fill="#4B57EE" transform="rotate(-6 20 20)"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M14.5 33c0-6.5 11-7.5 11-14.5 0-4-2.6-6.8-6-8.8" fill="none" stroke="#3DDBB5" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.6 3.2"/></svg><span>Oson <b>Hayda</b></span><em>admin</em></a>
     <nav id="tabs" class="adm-nav hidden">
       <button class="chip on" data-tab="panel"><span class="ic c-indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M9 6h11M9 12h11M9 18h11'/><path d='M4 6h.01M4 12h.01M4 18h.01'/></svg></span>Savollar</button>
+      <button class="chip" data-tab="statPanel"><span class="ic c-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20h16'/><path d='M7 16v-5M12 16V6M17 16v-8'/></svg></span>Statistika</button>
       <button class="chip" data-tab="topicPanel"><span class="ic c-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'/></svg></span>Mavzular</button>
       <button class="chip" data-tab="userPanel"><span class="ic c-indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='9' cy='8' r='4'/><path d='M2 21c1-4 3.8-6 7-6s6 2 7 6'/><path d='M16 4a4 4 0 0 1 0 8M19 15c1.6 1 2.6 3 3 6'/></svg></span>Foydalanuvchilar</button>
       <button class="chip" data-tab="instrPanel"><span class="ic c-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='12' cy='8' r='4'/><path d='M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6'/></svg></span>Instruktorlar</button>
@@ -71,6 +72,43 @@
         </div>
         <div class="nav" id="tqPager"></div>
       </div>
+    </section>
+    <section id="statPanel" class="hidden">
+      <div class="page-head">
+        <h1>Statistika</h1>
+        <p class="muted">Saytga va Telegram orqali kirganlar: nechta odam, nima qilgani va qaysi qurilmadan. Vaqt Toshkent bo'yicha.</p>
+      </div>
+      <div class="st-tools">
+        <div class="seg" role="tablist" aria-label="Davr">
+          <button type="button" class="on" data-period="day">Kunlik</button><button type="button" data-period="month">Oylik</button><button type="button" data-period="year">Yillik</button>
+        </div>
+        <div class="st-date"><button type="button" class="btn secondary small" id="stPrev" aria-label="Oldingi davr">‹</button><input id="stDay" type="date" aria-label="Kun"><input id="stMonth" type="month" class="hidden" aria-label="Oy"><select id="stYear" class="hidden" aria-label="Yil"></select><button type="button" class="btn secondary small" id="stNext" aria-label="Keyingi davr">›</button><button type="button" class="btn secondary small" id="stToday">Bugun</button></div>
+        <span class="st-live" id="stLive"><i></i>Hozir saytda: <b>0</b></span>
+      </div>
+      <div class="adm-stats st-cards" id="stCards"></div>
+      <div class="card3 st-box">
+        <div class="st-box-h"><h2 id="stChartTitle">Soatlar bo'yicha</h2><div class="seg small" id="stMetric"><button type="button" class="on" data-m="visitors">Odamlar</button><button type="button" data-m="views">Sahifalar</button><button type="button" data-m="tests">Testlar</button></div></div>
+        <div class="st-chart" id="stChart"></div>
+      </div>
+      <div class="st-grid3">
+        <div class="card3 st-box"><h2>Qurilma turi</h2><div id="stDtype"></div></div>
+        <div class="card3 st-box"><h2>Operatsion tizim</h2><div id="stOs"></div></div>
+        <div class="card3 st-box"><h2>Brauzer / kirish joyi</h2><div id="stBrowser"></div></div>
+      </div>
+      <div class="st-grid2">
+        <div class="card3 st-box"><h2>Ko'p ochilgan sahifalar</h2><div id="stPages"></div></div>
+        <div class="card3 st-box"><h2>Yechilgan testlar</h2><div id="stTests"></div></div>
+      </div>
+      <h2 class="st-h">Kirganlar <small class="muted" id="stVisCount"></small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Kim</th><th>Qurilma</th><th>Kirgan vaqti</th><th>Sahifalar</th><th>Testlar</th><th></th></tr></thead>
+          <tbody id="stVisRows"></tbody>
+        </table>
+      </div>
+      <div class="nav" id="stVisPager"></div>
+      <h2 class="st-h">Jonli lenta <small class="muted">oxirgi 60 ta harakat, har 15 soniyada yangilanadi</small></h2>
+      <div class="card3 st-box"><ul class="st-feed" id="stFeed"></ul></div>
     </section>
     <section id="userPanel" class="hidden">
       <div class="page-head">
@@ -225,6 +263,14 @@
       <p id="formErr" style="color:var(--red);margin:0"></p>
       <div class="nav"><button type="button" class="btn secondary" id="cancelBtn">Bekor qilish</button><button
           class="btn" id="saveBtn" value="save">Saqlash</button></div>
+    </form>
+  </dialog>
+  <dialog id="devDlg" class="dev-dlg">
+    <form method="dialog">
+      <h2 style="font-size:20px" id="devTitle">Qurilma</h2>
+      <p class="muted" id="devInfo" style="margin:0"></p>
+      <ul class="st-feed" id="devFeed"></ul>
+      <div class="nav"><span></span><button class="btn" value="close">Yopish</button></div>
     </form>
   </dialog>
   <dialog id="topicDlg">

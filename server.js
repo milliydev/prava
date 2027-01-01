@@ -469,6 +469,9 @@ function auth(req, res, next) {
 /* ---------- Foydalanuvchilar va Telegram bot ---------- */
 USERS = require('./users')(app, { db, getSetting, setSetting, auth });
 
+/* ---------- Tashriflar statistikasi ---------- */
+require('./stats')(app, { db, auth, userId: req => USERS.userId(req) });
+
 app.get('/api/admin/questions', auth, (req, res) => {
   const { topic, q, verified } = req.query;
   const where = [], args = [];

@@ -98,7 +98,28 @@ async function bootUser() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync.push(true); });
 window.addEventListener('pagehide', () => sync.push(true));
 // Yakunlangan test natijasi tarixga yoziladi
+/* Statistika: qaysi sahifalar ochildi, qaysi test boshlandi/yakunlandi (admin paneldagi "Statistika" uchun) */
+const TRK = { q: [], t: null, first: true };
+function track(kind, detail) {
+  try {
+    TRK.q.push({ kind, ts: Date.now(), path: ((USE_PATH ? location.pathname : location.hash.replace(/^#/, '')) || '/').slice(0, 120), detail });
+    if (TRK.q.length >= 20) flushTrack();
+    else if (!TRK.t) TRK.t = setTimeout(flushTrack, TRK.first ? 1500 : 5000);
+  } catch (e) {}
+}
+function flushTrack() {
+  clearTimeout(TRK.t); TRK.t = null;
+  if (!TRK.q.length) return;
+  TRK.first = false;
+  const events = TRK.q.splice(0, 50);
+  const body = JSON.stringify({ device: DEVICE, events, src: TG ? 'tg' : 'web', touch: navigator.maxTouchPoints || 0,
+    w: Math.min(screen.width, screen.height), screen: `${screen.width}x${screen.height}` });
+  try { fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', ...(session.token ? { 'X-User-Token': session.token } : {}) }, body }).catch(() => {}); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTrack(); });
+window.addEventListener('pagehide', flushTrack);
 function saveAttempt(a) {
+  track('finish', a);
   if (!session.token) return;
   fetch('/api/attempts', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-User-Token': session.token }, body: JSON.stringify(a) }).catch(() => {});
 }
@@ -168,6 +189,7 @@ async function router() {
   if (cleanup) { cleanup(); cleanup = null; }
   const [route, arg] = (USE_PATH ? location.pathname : location.hash.replace(/^#/, '')).replace(/^\/+/, '').split('/');
   setNav(route);
+  track('view');
   window.scrollTo(0, 0);
   const fn = routes[route] || notFound;
   document.title = (TITLES[route] || 'Prava test onlayn') + ' — Oson Hayda';
@@ -348,7 +370,7 @@ const TI = {
 function voiceToggle(src) {
   if (voice.getAttribute('src') !== src) { voice.preload = 'auto'; voice.src = src; }
   const bar = document.getElementById('vBar');
-  if (voice.paused) { if (bar && voice.readyState < 3) bar.classList.add('wait'); voice.play().catch(() => { if (bar) bar.classList.remove('wait'); voiceUI(); }); } else voice.pause();
+  if (voice.paused) { track('voice'); if (bar && voice.readyState < 3) bar.classList.add('wait'); voice.play().catch(() => { if (bar) bar.classList.remove('wait'); voiceUI(); }); } else voice.pause();
   voiceUI();
 }
 // Yuklanayotgan rasm o'rnida "Rasm yuklanmoqda…" ko'rinadi; keyingi savol rasmi oldindan yuklab qo'yiladi
@@ -367,6 +389,7 @@ function preloadImage(q) {
 }
 function runTest(cfg) {
   const S = { ...cfg, i: 0, ans: {}, showExp: {}, left: cfg.seconds || 0, done: false, hash: curKey(), started: Date.now() };
+  track('start', { mode: cfg.mode, ref: cfg.mode === 'ticket' ? String(cfg.ticket) : cfg.mode === 'topic' ? (cfg.topicId || '') : '', title: cfg.title, total: cfg.questions.length });
   if (cfg.saved) {
     S.questions.forEach((q, n) => { if (cfg.saved[q.id] !== undefined) S.ans[n] = cfg.saved[q.id]; });
     const firstOpen = S.questions.findIndex((q, n) => S.ans[n] === undefined);
@@ -486,7 +509,7 @@ function runTest(cfg) {
     const vt = document.getElementById('vTrack');
     if (vt) { vt.onclick = e => { const d = voice.duration, r = vt.getBoundingClientRect(); if (isFinite(d) && d > 0) voice.currentTime = Math.min(d, Math.max(0, (e.clientX - r.left) / r.width * d)); }; voiceUI(); }
     const ab = document.getElementById('aiBtn'); if (ab) ab.onclick = () => aiExplain(q, chosen);
-    const xb = document.getElementById('expBtn'); if (xb) xb.onclick = () => { S.showExp[S.i] = !S.showExp[S.i]; render(); };
+    const xb = document.getElementById('expBtn'); if (xb) xb.onclick = () => { S.showExp[S.i] = !S.showExp[S.i]; if (S.showExp[S.i]) track('explain'); render(); };
     if (paged) {
       document.getElementById('nextOpen').onclick = () => {
         const n = S.questions.findIndex((q, k) => k > S.i && S.ans[k] === undefined);
